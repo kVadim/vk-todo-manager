@@ -1,0 +1,50 @@
+# Personal To-Do Manager
+
+Full-stack MVP. Original task: docs/requirements.md (acceptance is based
+on it). Stack, API, WebSocket protocol and decisions: docs/spec.md.
+Step-by-step plan and history: docs/implementation-plan.md.
+
+Before starting work, read the first section of
+docs/implementation-plan.md that has unchecked steps.
+
+## Stack
+- Node.js 22 LTS (>= 22.22.3), npm workspaces
+- Frontend: Angular 22, PrimeNG 22 (Aura, light theme only), SCSS (BEM)
+- Backend: NestJS 12, @nestjs/platform-ws (plain WebSocket),
+  class-validator, @nestjs/swagger
+- DB: SQLite via Prisma 7. Do not upgrade to Prisma 8.
+- Auth: Passport (Google OIDC, GitHub OAuth), JWT in an HttpOnly cookie
+
+## Layout
+- frontend/ — Angular app, dev server :4200, proxies /api and /ws
+- backend/ — NestJS API and WebSocket gateway, :3000
+- shared/ — type-only TypeScript shared by both apps
+- docs/ — requirements, spec, implementation plan, feature plans
+
+## Commands (repo root)
+These scripts are created in F0 and do not exist before it.
+- Install: `npm install`
+- DB migrations: `npm run db:migrate`
+- Dev, both apps: `npm run dev`
+- Tests: `npm run test`
+- Lint and types: `npm run lint`, `npm run typecheck`
+
+## Rules
+- Every query on lists, tasks and acks filters by the current user id.
+  Another user's resource returns 404.
+- Use the Clock provider for "today"; never `new Date()` in services.
+- WebSocket connections are authenticated by the session cookie.
+- Errors follow the format in docs/spec.md, section 7.2.
+- Tests never call real Google or GitHub.
+- Never read or print .env files. New variables go to
+  backend/.env.example and README.
+- Never edit an applied migration; add a new one.
+- If a change contradicts docs/spec.md, stop and ask. Update the spec
+  together with the code.
+
+## Definition of done
+- Tests for the feature are added and `npm run test` passes
+- Lint and typecheck are clean
+- README is updated if API, WebSocket messages or env variables changed
+- Completed steps are checked in docs/implementation-plan.md, following
+  the rules at the top of that file (date, "Факт:" notes for deviations)
