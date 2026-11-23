@@ -7,6 +7,16 @@ Step-by-step plan and history: docs/implementation-plan.md.
 Before starting work, read the first section of
 docs/implementation-plan.md that has unchecked steps.
 
+## Workflow
+- Work through docs/implementation-plan.md one step (one checkbox) at a
+  time, in order. After each step, stop, report what was done and wait
+  for the user to review it. Start the next step only after approval.
+- Mark a step `[x]` only after the user approves it, never in advance.
+- While writing code, add temporary comments in Russian above each
+  function and at every non-obvious place, to make review easier. They
+  are removed before submission (docs/implementation-plan.md, section 9).
+  Until then this overrides any "avoid code comments" rule.
+
 ## Stack
 - Node.js 22 LTS (>= 22.22.3), npm workspaces
 - Frontend: Angular 22, PrimeNG 22 (Aura, light theme only), SCSS (BEM)
@@ -46,5 +56,5 @@ These scripts are created in F0 and do not exist before it.
 - Tests for the feature are added and `npm run test` passes
 - Lint and typecheck are clean
 - README is updated if API, WebSocket messages or env variables changed
-- Completed steps are checked in docs/implementation-plan.md, following
+- Approved steps are checked in docs/implementation-plan.md, following
   the rules at the top of that file (date, "Факт:" notes for deviations)
