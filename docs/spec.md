@@ -46,16 +46,16 @@
 | Фронтенд | Angular: standalone-компоненты, без Zone.js, сигналы | 22.3 |
 | UI-библиотека | PrimeNG, тема Aura, PrimeIcons | 22.1 |
 | Стили | SCSS по BEM, design tokens PrimeNG | — |
-| Бэкенд | NestJS | 12.6 |
+| Бэкенд | NestJS, ESM-шаблон Nest CLI 12 | 12.6 |
 | WebSocket | `@nestjs/websockets` + `@nestjs/platform-ws` (`WsAdapter`): обычный WebSocket, не Socket.IO | 12.6 |
 | Валидация | `class-validator`, `class-transformer`, глобальный `ValidationPipe` | — |
 | Описание API | `@nestjs/swagger`, Swagger UI на `/api/docs` | — |
 | БД | SQLite, файл в папке бэкенда | — |
 | ORM | Prisma + `@prisma/adapter-better-sqlite3` | 7.10 |
 | Вход | `@nestjs/passport`, `passport-google-oauth20` (OAuth 2.0 со scopes OpenID Connect), `passport-github2`, `@nestjs/jwt` | — |
-| Тесты бэкенда | тест-раннер из шаблона Nest CLI, `supertest`, клиент `ws` | — |
+| Тесты бэкенда | Vitest (из ESM-шаблона Nest CLI), `supertest`, клиент `ws` | 5.1 |
 | Тесты фронтенда | Vitest (по умолчанию в Angular CLI) | — |
-| Качество кода | ESLint, Prettier | — |
+| Качество кода | Бэкенд — oxlint из шаблона Nest (с проверкой по типам); фронтенд — ESLint (angular-eslint); Prettier — один конфиг на весь репозиторий | — |
 
 **Почему NestJS.** TypeScript на всём проекте. Устройство как у Angular: модули, DI, декораторы, guards, pipes. Один набор инструментов и общие типы для фронтенда и бэкенда.
 
@@ -63,6 +63,8 @@
 
 - **Node.js 22, не ниже 22.22.3.** Angular CLI 22 требует `^22.22.3 || ^24.15.0 || >=26`. Разработка идёт на последней 22 (22.23.5): она подходит и другим проектам разработчика на Node 22, переключать версии не нужно. В `.nvmrc` — `22`, в `engines` корневого `package.json` — `^22.22.3 || ^24.15.0`, чтобы проверяющий мог запустить проект и на Node 24.
 - **Prisma строго 7.x.** Тег `latest` в npm сейчас указывает на `8.0.0-rc.34`. Ставить `prisma@7` и `@prisma/client@7`.
+- **TypeScript `~6.0`.** Angular 22.3 требует `>=6.0 <6.1`, а тег `latest` в npm — уже 7.x. Версия зафиксирована во всех частях.
+- **Vitest 5 в обеих частях.** Шаблон Nest 12 ставит Vitest 4.1, но npm 10 (идёт с Node 22) падает на его peer-зависимостях с ошибкой `Cannot read properties of null (reading 'edgesOut')`. Vitest 5 ставится без ошибок, Angular 22.3 его поддерживает.
 - **`better-sqlite3` — нативный модуль.** npm скачивает его готовую сборку. Если она не скачается (например, из-за прокси), понадобятся Visual Studio Build Tools. Проверить на шаге F0.
 
 ---
@@ -272,6 +274,8 @@ Prisma и SQLite. Все id — автоинкрементные целые чи
 | 404 | `NOT_FOUND` |
 | 409 | `CONFLICT` |
 | 500 | `INTERNAL_ERROR` — без стека и внутренних деталей |
+
+`details` есть только у ошибок валидации. Битый JSON в теле запроса тоже даёт 400 `VALIDATION_ERROR`, но без `details`. Для редких статусов 4xx вне таблицы `error` — имя статуса, например `PAYLOAD_TOO_LARGE`.
 
 ### 7.3. Эндпоинты
 

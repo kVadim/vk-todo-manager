@@ -2,6 +2,7 @@ node_modules/
 dist/
 coverage/
 .angular/
+*.tsbuildinfo
 
 .env
 .env.*
@@ -11,6 +12,8 @@ coverage/
 *.db-journal
 *.db-wal
 *.db-shm
+
+backend/src/generated/
 
 CLAUDE.local.md
 .claude/settings.local.json

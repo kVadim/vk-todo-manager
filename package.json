@@ -1,0 +1,22 @@
+{
+  "name": "vk-todo-manager",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Personal To-Do Manager: Angular, NestJS, Prisma and SQLite",
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3"
+  },
+  "overrides": {
+    "effect": "3.22.5"
+  }
+}

@@ -1,0 +1,33 @@
+// Схема базы (spec 5). Адрес базы — в prisma7.config.ts.
+
+// Генератор Prisma 7: TypeScript-клиент в src/generated/prisma. Папка в
+// .gitignore, клиент создаёт `prisma generate` (он же запускается в
+// postinstall бэкенда).
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// Пользователь, вошедший через Google или GitHub (spec 5, 6).
+// Настройки уведомлений (notifyOverdue, notifyDueSoon, notifyIntervalSec)
+// добавятся отдельной миграцией в F5 — так записано в плане реализации.
+model User {
+  id             Int      @id @default(autoincrement())
+  // "google" или "github"; проверяется в коде, не enum — SQLite их не знает.
+  provider       String
+  // sub у Google, id у GitHub (строкой).
+  providerUserId String
+  // GitHub может не отдать email, поэтому поле необязательное и не уникальное.
+  email          String?
+  displayName    String
+  avatarUrl      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Пользователь определяется парой провайдер + id у провайдера.
+  @@unique([provider, providerUserId])
+}

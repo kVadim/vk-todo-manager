@@ -75,7 +75,7 @@
   - Факт: Read остановило правило `deny` из `settings.json` ещё до хука, `cat backend/.env` через Bash остановил хук. Папки `backend/` пока нет, повторить проверку на настоящем файле после F0
 - [x] Коммит (2026-11-23)
 
-## 4. Проверка spec и архитектура (план CC, раздел 4) — готово 2026-11-23
+## 4. Проверка spec и архитектура (план CC, раздел 4) — готово 2026-11-23, b5580b4
 
 - [x] Plan mode: Claude сверяет `requirements.md` со spec, ищет противоречия и пробелы, предлагает модули бэкенда и компоненты фронтенда (2026-11-23)
 - [x] Spec исправлен по итогам обсуждения (2026-11-23)
@@ -90,18 +90,23 @@
 
 **Корень**
 
-- [ ] `package.json` с npm workspaces (`frontend`, `backend`, `shared`) и `engines`, файл `.nvmrc`
-- [ ] `.gitattributes` со строкой `* text=auto eol=lf` (добавлено): git на Windows переводит переносы строк в CRLF, а Prettier ждёт LF и иначе помечает каждый файл
+- [x] `package.json` с npm workspaces (`frontend`, `backend`, `shared`) и `engines`, файл `.nvmrc` (2026-11-29)
+- [x] `.gitattributes` со строкой `* text=auto eol=lf` (добавлено): git на Windows переводит переносы строк в CRLF, а Prettier ждёт LF и иначе помечает каждый файл (2026-11-29)
 
 **Бэкенд**
 
-- [ ] Проект NestJS 12 в `backend/`, создан через Nest CLI
-- [ ] `@nestjs/platform-ws` и `WsAdapter`
-- [ ] Prisma строго 7-й версии (`prisma@7`, `@prisma/client@7`, `@prisma/adapter-better-sqlite3`), модель `User`, первая миграция
-- [ ] `better-sqlite3` установился без ошибок
-- [ ] Префикс `/api`, глобальный `ValidationPipe`, exception filter с форматом из spec 7.2, провайдер `Clock`, Swagger на `/api/docs`
-- [ ] `backend/.env.example` со всеми переменными из spec 11
-- [ ] `backend/.env` с настоящими значениями Google (вручную). Значения GitHub добавятся в F1
+- [x] Проект NestJS 12 в `backend/`, создан через Nest CLI (2026-11-29)
+  - Факт: ESM-шаблон (`--type esm`). Vitest 5.1.2 вместо 4.1 из шаблона: npm 10 из Node 22 падает на peer-зависимостях Vitest 4.1.x (`Cannot read properties of null (reading 'edgesOut')`). oxlint 1.95 и `oxlint-tsgolint` 7.0.2009. Удалены примеры `AppController` и `AppService`, `AGENTS.md`, `README.md`, вложенный `.gitattributes`, скрипт `deploy` и `@nestjs/mau`; `.prettierrc` перенесён в корень
+- [x] `@nestjs/platform-ws` и `WsAdapter` (2026-11-29)
+  - Факт: `WsAdapter` подключается в `src/configure-app.ts` — общей настройке для `main.ts` и e2e-тестов
+- [x] Prisma строго 7-й версии (`prisma@7`, `@prisma/client@7`, `@prisma/adapter-better-sqlite3`), модель `User`, первая миграция (2026-11-29)
+  - Факт: конфиг называется `prisma7.config.ts` — в Prisma 7.10 это основное имя, `prisma.config.*` считается устаревшим. `migrate dev` в Prisma 7 не генерирует клиент, поэтому в бэкенде есть `postinstall: prisma generate`. В `User` пока нет настроек уведомлений — они добавятся миграцией в F5. Уязвимость в `effect@3.20.0` (зависимость CLI Prisma) закрыта через `overrides` на 3.22.5 в корневом `package.json`: `npm audit fix` предлагал откат на Prisma 6. База `backend/dev.db` — один и тот же файл для CLI и адаптера
+- [x] `better-sqlite3` установился без ошибок (2026-11-29)
+  - Факт: 12.11.1 пришёл зависимостью адаптера Prisma; npm скачал готовую сборку, Build Tools не понадобились
+- [x] Префикс `/api`, глобальный `ValidationPipe`, exception filter с форматом из spec 7.2, провайдер `Clock`, Swagger на `/api/docs` (2026-11-29)
+  - Факт: добавлены `ConfigModule` с проверкой `PORT`, `FRONTEND_URL`, `DATABASE_URL` при старте и cookie-parser. Pipe и filter подключены через `APP_PIPE` и `APP_FILTER`, чтобы действовать и в тестах. В spec 7.2 дописано: `details` только у ошибок валидации, битый JSON — 400 `VALIDATION_ERROR`, для статусов 4xx вне таблицы `error` — имя статуса
+- [x] `backend/.env.example` со всеми переменными из spec 11 (2026-11-30)
+- [x] `backend/.env` с настоящими значениями Google (вручную). Значения GitHub добавятся в F1 (2026-11-30)
 
 **Фронтенд**
 
@@ -213,6 +218,7 @@
 ## 9. F7 — сдача (spec 12 и 14, план CC 9)
 
 - [ ] Удалить из кода временные комментарии на русском и правило о них из `CLAUDE.md` (добавлено)
+- [ ] Перевести на английский весь русский текст в репозитории: `docs/` (spec, этот план, `docs/plans/`), `.claude/` (правила, агенты, скиллы, сообщения хуков), строки «Факт:» и ссылки на них в `CLAUDE.md`. Проверка: поиск кириллицы по репозиторию находит только тестовые данные для поиска по кириллице (добавлено)
 - [ ] README полностью по spec 12, включая раздел «Development with Claude Code»
 - [ ] `/acceptance`: все пункты в статусе DONE
 - [ ] `security-reviewer` по всему проекту
