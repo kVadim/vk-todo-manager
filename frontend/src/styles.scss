@@ -1,0 +1,31 @@
+@use '@angular/material' as mat;
+
+// Тема Material 3, только светлая (spec 9.7). mat.theme выдаёт системные
+// токены --mat-sys-* (цвета, шрифты, скругления, тени) — компоненты и наши
+// стили берут оформление только из них.
+// Шрифт — системный, чтобы не тянуть Roboto из Google Fonts (spec 2).
+html {
+  color-scheme: light;
+
+  @include mat.theme(
+    (
+      color: (
+        theme-type: light,
+        primary: mat.$azure-palette,
+      ),
+      typography: (
+        plain-family: (system-ui, sans-serif),
+        brand-family: (system-ui, sans-serif),
+      ),
+      density: 0,
+    )
+  );
+}
+
+// Фон, цвет и шрифт страницы — тоже из токенов темы.
+body {
+  margin: 0;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+}

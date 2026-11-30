@@ -19,7 +19,9 @@ docs/implementation-plan.md that has unchecked steps.
 
 ## Stack
 - Node.js 22 LTS (>= 22.22.3), npm workspaces
-- Frontend: Angular 22, PrimeNG 22 (Aura, light theme only), SCSS (BEM)
+- Frontend: Angular 22, Angular Material 22 (Material 3, light theme
+  only, Material Icons from npm), SCSS (BEM). No PrimeNG: since v22 it
+  needs a commercial license key
 - Backend: NestJS 12 (ESM, oxlint), @nestjs/platform-ws (plain
   WebSocket), class-validator, @nestjs/swagger
 - TypeScript ~6.0 everywhere: Angular 22.3 does not support 6.1 or 7.x

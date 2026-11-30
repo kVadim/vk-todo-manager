@@ -89,8 +89,8 @@ core/       AuthService — user (signal), loadMe() для provideAppInitializer
               signals status и notifications, subscribe(), ack(), 4401 → /login
             ListsStore — lists, loading, error; create, rename, remove, reload
             даты — Date ↔ YYYY-MM-DD по локальным компонентам
-layout/     ShellComponent — шапка, боковая панель или Drawer < 768px,
-              router-outlet, p-toast, p-confirmdialog
+layout/     ShellComponent — шапка, MatSidenav (side, < 768px — over),
+              router-outlet
             AppHeader — ConnectionStatus, NotificationBell, UserMenu
             ListsSidebar, ListDialog (New list и Rename)
 features/   auth/LoginPage
@@ -98,9 +98,10 @@ features/   auth/LoginPage
             tasks/TaskListPage — `/lists/:listId` и `/tasks` («All tasks»);
               TaskFilters; TaskItem (строка или карточка, в «All tasks» —
               с названием списка); TaskDialog (в «All tasks» — с выбором списка)
-            notifications/NotificationPanel — Popover, группы, настройки;
-              NotificationToasts — правила toast (9.5)
+            notifications/NotificationPanel — CDK Overlay, группы, настройки;
+              NotificationToasts — правила toast (9.5), очередь MatSnackBar
 shared/ui/  EmptyState — четыре пустых состояния (9.6)
+            ConfirmDialog — подтверждение удаления на MatDialog
 ```
 
 ### 3.2. Потоки данных

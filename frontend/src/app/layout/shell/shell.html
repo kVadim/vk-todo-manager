@@ -1,0 +1,27 @@
+<!-- Шапка. Индикатор соединения, колокольчик и меню пользователя
+     появятся справа в F1 и F5. -->
+<header class="shell__header">
+  <mat-toolbar class="shell__toolbar">
+    <!-- mat-icon сам ставит aria-hidden="true": иконка декоративная -->
+    <mat-icon class="shell__logo">checklist</mat-icon>
+    <span>To-Do Manager</span>
+  </mat-toolbar>
+</header>
+
+<!-- Боковая панель и основная область. На узком экране панель станет
+     выезжающей (mode="over") в F6. -->
+<mat-sidenav-container class="shell__body">
+  <mat-sidenav
+    mode="side"
+    opened
+  >
+    <!-- Место под «All tasks» и списки (F2, F4) -->
+    <nav></nav>
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <main class="shell__main">
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

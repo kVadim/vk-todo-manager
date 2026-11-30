@@ -1,0 +1,40 @@
+@use '@angular/material' as mat;
+
+// Оболочка на всю высоту окна: шапка сверху, под ней панель и контент.
+// Токены sidenav переопределяем через официальный mixin: своя ширина,
+// фон панели отличается от контента, разделитель вместо скругления.
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+
+  @include mat.sidenav-overrides(
+    (
+      container-width: 280px,
+      container-background-color: var(--mat-sys-surface-container-low),
+      container-divider-color: var(--mat-sys-outline-variant),
+      container-shape: 0,
+    )
+  );
+}
+
+.shell__header {
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.shell__toolbar {
+  gap: 0.75rem;
+}
+
+.shell__logo {
+  color: var(--mat-sys-primary);
+}
+
+// Занимает всё место под шапкой.
+.shell__body {
+  flex: 1;
+}
+
+.shell__main {
+  padding: 1.5rem;
+}
