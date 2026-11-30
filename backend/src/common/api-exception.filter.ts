@@ -6,8 +6,8 @@ import {
   type ArgumentsHost,
   type ExceptionFilter,
 } from '@nestjs/common';
+import type { ApiError } from '@vk-todo/shared';
 import type { Response } from 'express';
-import type { ApiError } from './api-error.js';
 import { ValidationException } from './validation.js';
 
 // Коды ошибок по HTTP-статусу (spec 7.2).

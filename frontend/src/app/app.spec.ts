@@ -1,23 +1,26 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
+import { routes } from './app.routes';
 
+// Проверка каркаса: с настоящими маршрутами главная страница открывается в
+// оболочке с шапкой, боковой панелью и основной областью (spec 9.2).
 describe('App', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+  beforeEach(() => {
+    TestBed.configureTestingModule({
       imports: [App],
-    }).compileComponents();
+      providers: [provideRouter(routes)],
+    });
   });
 
-  it('should create the app', () => {
+  it('renders the shell with header, navigation and main area', async () => {
     const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
-  it('should render title', async () => {
-    const fixture = TestBed.createComponent(App);
+    await TestBed.inject(Router).navigateByUrl('/');
     await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, frontend');
+
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('header')).not.toBeNull();
+    expect(element.querySelector('nav')).not.toBeNull();
+    expect(element.querySelector('main')).not.toBeNull();
   });
 });

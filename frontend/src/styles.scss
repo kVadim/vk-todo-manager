@@ -4,6 +4,8 @@
 // токены --mat-sys-* (цвета, шрифты, скругления, тени) — компоненты и наши
 // стили берут оформление только из них.
 // Шрифт — системный, чтобы не тянуть Roboto из Google Fonts (spec 2).
+$font-family: system-ui, sans-serif;
+
 html {
   color-scheme: light;
 
@@ -14,8 +16,8 @@ html {
         primary: mat.$azure-palette,
       ),
       typography: (
-        plain-family: (system-ui, sans-serif),
-        brand-family: (system-ui, sans-serif),
+        plain-family: $font-family,
+        brand-family: $font-family,
       ),
       density: 0,
     )

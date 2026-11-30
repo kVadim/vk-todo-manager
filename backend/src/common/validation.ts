@@ -3,7 +3,7 @@ import {
   ValidationPipe,
   type ValidationError,
 } from '@nestjs/common';
-import type { ApiErrorDetail } from './api-error.js';
+import type { ApiErrorDetail } from '@vk-todo/shared';
 
 // Ошибка валидации со списком полей. Exception filter превращает её в
 // ответ 400 VALIDATION_ERROR с details (spec 7.2).

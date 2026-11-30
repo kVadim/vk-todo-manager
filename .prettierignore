@@ -1,0 +1,7 @@
+# Prettier 3 also skips everything in .gitignore (dist, coverage, .angular,
+# the generated Prisma client).
+package-lock.json
+
+# Hand-written docs and Claude Code settings keep their own formatting.
+*.md
+.claude/

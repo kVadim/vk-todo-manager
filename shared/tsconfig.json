@@ -1,0 +1,15 @@
+// Только для проверки типов shared/ (npm run typecheck). Сам пакет не
+// собирается: обе части подключают его через import type.
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "strict": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src"]
+}

@@ -126,7 +126,20 @@ shared/ui/  EmptyState — четыре пустых состояния (9.6)
 
 ---
 
-## 5. Проверить в F0
+## 5. Проверено в F0
 
-- **Prisma 7.** По release notes: нужен `prisma.config.ts`, адаптер обязателен, `.env` сам не загружается, `migrate dev` не запускает `generate`. Значит, `npm run db:migrate` должен вызывать и `generate`.
-- **Тест-раннер.** Какой раннер в шаблоне Nest 12 (Jest или Vitest). От этого зависят фейковые таймеры, `nock` и способ запускать файлы тестов последовательно (10.3).
+- **Prisma 7.10.** Подтвердилось с поправками:
+  - конфиг называется `prisma7.config.ts` — Prisma 7.10 ищет его первым, `prisma.config.ts` считается старым именем;
+  - адаптер обязателен: `PrismaService` создаёт `PrismaBetterSqlite3({ url })`;
+  - `.env` сам не загружается — конфиг начинается с `import 'dotenv/config'`; переменные окружения важнее `.env`;
+  - `migrate dev` не запускает `generate` — `npm run db:migrate` = `migrate deploy` + `generate`, а `postinstall` бэкенда тоже вызывает `generate`;
+  - генератор `prisma-client` пишет клиент в `backend/src/generated/prisma` (в `.gitignore`);
+  - `file:./dev.db` у CLI и у приложения указывает на один файл в `backend/`: оба запускаются из этой папки.
+- **Тест-раннер — Vitest** (ESM-шаблон Nest 12), версия 5.1 в обеих частях: на Vitest 4.1 из шаблона npm 10 падает.
+  - Файлы e2e идут по очереди через `fileParallelism: false` в `vitest.config.e2e.ts`.
+  - Тестовая база `test.db` пересоздаётся в `globalSetup`, переменные тестов задаются в `test.env` и важнее `.env`.
+  - Фейковые таймеры — `vi.useFakeTimers()`; `nock` перехватывает модули `http`/`https` Node — проверить в F1 на обмене кода у Google.
+- **Другое, что пригодится дальше:**
+  - `ng serve` берёт `PORT` из окружения поверх любых настроек порта — переменную не задавать в окружении (README);
+  - `shared/` подключается как пакет только с условием `types`: `nest build` его не собирает и за `rootDir` не выходит;
+  - npm 10 иногда не пересчитывает версию, уже записанную в lock-файле (`invalid` в `npm ls`), — помогает `npm update <пакет>` или удаление устаревших записей из lock и повторный `npm install`.
