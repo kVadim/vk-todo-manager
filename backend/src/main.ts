@@ -9,7 +9,9 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   configureApp(app);
 
+  // Только loopback: приложение запускается локально, браузер ходит через
+  // прокси :4200, и из локальной сети бэкенд не виден (spec 3).
   const port = app.get(ConfigService).getOrThrow<number>('PORT');
-  await app.listen(port);
+  await app.listen(port, '127.0.0.1');
 }
 await bootstrap();

@@ -14,6 +14,7 @@ import { ValidationException } from './validation.js';
 const ERROR_CODES: Partial<Record<number, string>> = {
   400: 'VALIDATION_ERROR',
   401: 'UNAUTHORIZED',
+  403: 'FORBIDDEN',
   404: 'NOT_FOUND',
   409: 'CONFLICT',
 };

@@ -30,6 +30,11 @@
   color: var(--mat-sys-primary);
 }
 
+// Прижимает меню пользователя к правому краю шапки.
+.shell__user-menu {
+  margin-left: auto;
+}
+
 // Занимает всё место под шапкой.
 .shell__body {
   flex: 1;

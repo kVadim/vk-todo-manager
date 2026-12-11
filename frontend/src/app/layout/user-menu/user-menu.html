@@ -1,0 +1,29 @@
+@if (user(); as user) {
+  <!-- Имя — видимый текст кнопки, поэтому aria-label не нужен. Аватар и имя
+       в своём span: так Material не переносит иконку в слот иконки кнопки. -->
+  <button matButton [matMenuTriggerFor]="menu">
+    <span class="user-menu__label">
+      @if (avatarUrl(); as avatarUrl) {
+        <!-- alt пустой: рядом имя, картинка декоративная. no-referrer —
+             иначе аватары Google иногда отдают 403. -->
+        <img
+          class="user-menu__avatar"
+          [src]="avatarUrl"
+          alt=""
+          referrerpolicy="no-referrer"
+          (error)="onAvatarError()"
+        />
+      } @else {
+        <mat-icon class="user-menu__avatar">account_circle</mat-icon>
+      }
+      {{ user.displayName }}
+    </span>
+  </button>
+
+  <mat-menu #menu="matMenu" xPosition="before">
+    <button mat-menu-item (click)="logout()">
+      <mat-icon>logout</mat-icon>
+      <span>Logout</span>
+    </button>
+  </mat-menu>
+}

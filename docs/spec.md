@@ -100,7 +100,7 @@ vk-todo-manager/
 | `npm run typecheck` | Проверка типов обеих частей |
 | `npm run build` | Сборка обеих частей |
 
-Dev-сервер Angular проксирует `/api` и `/ws` (с `ws: true`) на `http://localhost:3000`. Для браузера всё приложение живёт на `http://localhost:4200`: cookie общая, CORS не нужен.
+Dev-сервер Angular проксирует `/api` и `/ws` (с `ws: true`) на `http://127.0.0.1:3000`. Для браузера всё приложение живёт на `http://localhost:4200`: cookie общая, CORS не нужен. Бэкенд слушает только `127.0.0.1`: из локальной сети он не виден.
 
 ---
 
@@ -188,6 +188,9 @@ Prisma и SQLite. Все id — автоинкрементные целые чи
 
 1. Кнопки «Continue with Google» и «Continue with GitHub» — обычные ссылки на `/api/auth/google` и `/api/auth/github`, браузер переходит по ним целиком.
 2. Бэкенд перенаправляет пользователя к провайдеру. Параметр `state` хранится в короткоживущей подписанной HttpOnly-cookie и проверяется на callback (защита от CSRF). Для Google дополнительно используется PKCE, его `code_verifier` хранится в той же cookie. Passport по умолчанию держит `state` и PKCE в серверной сессии (`req.session`), которой у нас нет, поэтому стратегиям передаётся своё хранилище на этой cookie (опция `store`).
+   - Cookie `todo_oauth_<provider>`, своя у каждого провайдера: вход в двух вкладках не мешает друг другу.
+   - Значение — JWT (HS256, `JWT_SECRET`) с `state` и `code_verifier`, срок 10 минут. Флаги как у cookie сессии, но `Path=/api/auth`.
+   - Callback удаляет cookie при любом исходе: она одноразовая.
 3. Callback `/api/auth/<provider>/callback` находит пользователя по паре (`provider`, `providerUserId`) или создаёт нового. Профиль обновляется при каждом входе.
 4. Бэкенд ставит cookie сессии и перенаправляет на `FRONTEND_URL`.
 5. При ошибке или отказе пользователя — перенаправление на `/login?error=oauth_failed`, страница входа показывает сообщение.
@@ -197,13 +200,14 @@ Prisma и SQLite. Все id — автоинкрементные целые чи
 | Протокол | OAuth 2.0 со scopes OpenID Connect `openid email profile` через `passport-google-oauth20`; профиль из userinfo, идентификатор — `sub` | OAuth 2.0, scopes `read:user user:email` |
 | `providerUserId` | `sub` | `id`, строкой |
 | `email` | `email` | Основной подтверждённый адрес из `GET /user/emails`, может отсутствовать |
-| `displayName` | `name` | `name`, если пусто — `login` |
+| `displayName` | `name`, если пусто — `email`, если нет и его — `Google user` | `name`, если пусто — `login` |
 | `avatarUrl` | `picture` | `avatar_url` |
 
 **Cookie сессии**
 
 - Имя `todo_session`. Значение — JWT (HS256, `JWT_SECRET`) с payload `{ "sub": <userId> }`, срок 7 дней.
 - Флаги: `HttpOnly`, `SameSite=Lax`, `Path=/`, а при `NODE_ENV=production` ещё и `Secure`.
+- `Max-Age` — 7 дней, как срок JWT: вход сохраняется и после закрытия браузера.
 - Именно `Lax`, а не `Strict`: при `Strict` cookie с `state` не придёт на callback после перехода с сайта провайдера.
 
 **Эндпоинты**
@@ -232,11 +236,14 @@ Prisma и SQLite. Все id — автоинкрементные целые чи
 }
 ```
 
+Поле `notificationSettings` появляется в F5 вместе с настройками уведомлений в `User`. До этого `/api/auth/me` отдаёт остальные поля.
+
 **Вход после обновления страницы.** При старте фронтенд вызывает `/api/auth/me` через `provideAppInitializer`. Ответ 200 — пользователь вошёл, 401 — показываем `/login`.
 
-**Тестовый вход.** `POST /api/auth/test-login` с телом `{ "provider", "providerUserId", "displayName", "email"? }` создаёт пользователя и ставит cookie так же, как настоящий callback.
+**Тестовый вход.** `POST /api/auth/test-login` с телом `{ "provider", "providerUserId", "displayName", "email"? }` создаёт пользователя и ставит cookie так же, как настоящий callback. Ответ 200 — тот же объект, что у `/api/auth/me`.
 
-- Эндпоинт регистрируется, только если `AUTH_TEST_LOGIN=true` и `NODE_ENV` не равен `production`. В остальных случаях его нет, ответ 404.
+- Эндпоинт регистрируется, только если `AUTH_TEST_LOGIN=true` и `NODE_ENV` не равен `production`. В остальных случаях его нет, ответ 404. Если он включён, бэкенд пишет предупреждение в лог при старте.
+- `providerUserId` должен начинаться с `test-`, иначе 400. У настоящих пользователей Google и GitHub id числовые, поэтому тестовый вход не откроет чужой аккаунт.
 - Он нужен, чтобы проверять UI в браузере через Playwright. Обязательный тест SSO его не использует (см. раздел 10).
 
 **Выход.** Фронтенд вызывает `/api/auth/logout`, закрывает WebSocket и переходит на `/login`.
@@ -248,7 +255,8 @@ Prisma и SQLite. Все id — автоинкрементные целые чи
 ### 7.1. Общие правила
 
 - Префикс `/api`, формат JSON. Все эндпоинты, кроме входа, требуют cookie сессии, без неё ответ 401.
-- Глобальный guard проверяет JWT из cookie и то, что пользователь с id из `sub` есть в базе, иначе 401. Без второй проверки после пересоздания базы, когда id снова начинаются с 1, старая cookie открыла бы данные другого пользователя. Эндпоинты входа помечены декоратором `@Public()`.
+- Глобальный guard проверяет JWT из cookie, то, что пользователь с id из `sub` есть в базе, и то, что JWT выпущен не раньше, чем создан пользователь (`iat` не меньше `createdAt`). Иначе 401. Без двух последних проверок после пересоздания базы, когда id снова начинаются с 1, старая cookie открыла бы данные другого пользователя. Эндпоинты входа помечены декоратором `@Public()`.
+- Защита от CSRF вдобавок к `SameSite=Lax`: запрос `POST`, `PUT`, `PATCH` или `DELETE` с заголовком `Origin`, который не совпадает с `FRONTEND_URL`, получает 403 `FORBIDDEN`. Браузер присылает `Origin` в каждом таком запросе, без него приходят только не-браузерные клиенты (curl, тесты).
 - Каждый запрос к спискам, задачам и прочтениям фильтруется по `userId` текущего пользователя. Чужой или несуществующий ресурс — 404.
 - `ValidationPipe` работает с `whitelist` и `forbidNonWhitelisted`: лишние поля в запросе дают 400.
 - Текущую дату сервисы берут только у провайдера `Clock` (`today()` возвращает `YYYY-MM-DD`), а не через `new Date()`. Тесты подменяют `Clock`.
@@ -273,6 +281,7 @@ Prisma и SQLite. Все id — автоинкрементные целые чи
 |---|---|
 | 400 | `VALIDATION_ERROR` |
 | 401 | `UNAUTHORIZED` |
+| 403 | `FORBIDDEN` — запрос с чужим `Origin` (7.1) |
 | 404 | `NOT_FOUND` |
 | 409 | `CONFLICT` |
 | 500 | `INTERNAL_ERROR` — без стека и внутренних деталей |
@@ -594,7 +603,7 @@ HTTP interceptor: на 401 переходит на `/login`, на остальн
 | Переменная | Пример | Назначение |
 |---|---|---|
 | `PORT` | `3000` | Порт бэкенда |
-| `FRONTEND_URL` | `http://localhost:4200` | Куда вернуть пользователя после входа |
+| `FRONTEND_URL` | `http://localhost:4200` | Куда вернуть пользователя после входа. С ним сверяется `Origin` изменяющих запросов и WebSocket. Только `http` или `https` |
 | `DATABASE_URL` | `file:./dev.db` | Путь к базе SQLite |
 | `JWT_SECRET` | Случайная строка от 32 символов: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` | Подпись cookie сессии и `state` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | — | OAuth-клиент Google |
@@ -602,6 +611,7 @@ HTTP interceptor: на 401 переходит на `/login`, на остальн
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | — | OAuth App на GitHub |
 | `GITHUB_CALLBACK_URL` | `http://localhost:4200/api/auth/github/callback` | Должен совпадать с настройкой OAuth App |
 | `AUTH_TEST_LOGIN` | `false` | Включает `POST /api/auth/test-login` |
+| `NODE_ENV` | Не задана | `development`, `test` или `production`, другие значения не принимаются. `production` добавляет cookie флаг `Secure` и выключает тестовый вход |
 | `TZ` | Не задана | Часовой пояс для «сегодня», по умолчанию системный |
 
 Адрес callback указывает на порт фронтенда (4200): прокси передаёт запрос бэкенду, и cookie сразу ставится для адреса, с которым работает браузер.

@@ -8,6 +8,7 @@
 export type ApiErrorCode =
   | 'VALIDATION_ERROR'
   | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'INTERNAL_ERROR';
@@ -24,4 +25,19 @@ export interface ApiError {
   message: string;
   // Только у ошибок валидации.
   details?: ApiErrorDetail[];
+}
+
+// --- Вход (spec 6) ------------------------------------------------------------
+
+export type AuthProvider = 'google' | 'github';
+
+// Ответ GET /api/auth/me и POST /api/auth/test-login. Настройки уведомлений
+// (notificationSettings) добавятся в F5 вместе с полями в базе.
+export interface AuthUser {
+  id: number;
+  provider: AuthProvider;
+  // GitHub может не отдать подтверждённый email.
+  email: string | null;
+  displayName: string;
+  avatarUrl: string | null;
 }

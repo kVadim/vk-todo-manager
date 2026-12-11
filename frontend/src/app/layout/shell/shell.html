@@ -1,10 +1,11 @@
-<!-- Шапка. Индикатор соединения, колокольчик и меню пользователя
-     появятся справа в F1 и F5. -->
+<!-- Шапка. Справа — меню пользователя; индикатор соединения и колокольчик
+     появятся перед ним в F5. -->
 <header class="shell__header">
   <mat-toolbar class="shell__toolbar">
     <!-- mat-icon сам ставит aria-hidden="true": иконка декоративная -->
     <mat-icon class="shell__logo">checklist</mat-icon>
     <span>To-Do Manager</span>
+    <app-user-menu class="shell__user-menu" />
   </mat-toolbar>
 </header>
 

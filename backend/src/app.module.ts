@@ -1,14 +1,18 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConditionalModule, ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { AuthModule } from './auth/auth.module.js';
+import { isTestLoginEnabled } from './auth/test-login/test-login.condition.js';
+import { TestLoginModule } from './auth/test-login/test-login.module.js';
 import { ClockModule } from './clock/clock.module.js';
 import { ApiExceptionFilter } from './common/api-exception.filter.js';
 import { createValidationPipe } from './common/validation.js';
 import { validateEnv } from './config/env.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { UsersModule } from './users/users.module.js';
 
-// Корневой модуль приложения. Модули фич (Auth, списки, задачи…)
-// подключаются сюда в F1–F5.
+// Корневой модуль приложения. Модули фич (списки, задачи, уведомления)
+// подключаются сюда в F2–F5.
 @Module({
   imports: [
     // Читает backend/.env и проверяет переменные при старте (spec 11).
@@ -18,6 +22,14 @@ import { PrismaModule } from './prisma/prisma.module.js';
     }),
     PrismaModule,
     ClockModule,
+    UsersModule,
+    AuthModule,
+    // Тестовый вход: если флаг выключен, модуль не подключается вовсе и
+    // маршрута нет (spec 6). Условие проверяется один раз при старте,
+    // после загрузки .env.
+    ConditionalModule.registerWhen(TestLoginModule, isTestLoginEnabled, {
+      debug: false,
+    }),
   ],
   providers: [
     // Глобальные pipe и filter заданы провайдерами, а не через

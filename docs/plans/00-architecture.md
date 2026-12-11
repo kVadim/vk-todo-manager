@@ -23,10 +23,11 @@
 
 | Модуль | Что внутри |
 |---|---|
-| `AppModule`, `configureApp()` | Проверка env при старте. Глобальные `APP_GUARD` (JWT), `APP_FILTER` (формат ошибок 7.2), `APP_PIPE` (`ValidationPipe` с `whitelist` и `forbidNonWhitelisted`). `configureApp(app)` ставит префикс `/api`, `WsAdapter`, cookie-parser и Swagger на `/api/docs`. Её вызывают и `main.ts`, и e2e-тесты, поэтому тесты идут через ту же настройку, что и приложение |
+| `AppModule`, `configureApp()` | Проверка env при старте. Глобальные `APP_FILTER` (формат ошибок 7.2) и `APP_PIPE` (`ValidationPipe` с `whitelist` и `forbidNonWhitelisted`); глобальный `APP_GUARD` (JWT) объявлен в `AuthModule`, рядом со своими зависимостями. `configureApp(app)` ставит префикс `/api`, `WsAdapter`, cookie-parser, проверку `Origin` изменяющих запросов (`common/origin-check.ts`, 403 при чужом `Origin`) и Swagger на `/api/docs`. Её вызывают и `main.ts`, и e2e-тесты, поэтому тесты идут через ту же настройку, что и приложение. `main.ts` слушает только `127.0.0.1` |
 | `PrismaModule` (global) | `PrismaService` с адаптером `@prisma/adapter-better-sqlite3` |
 | `ClockModule` (global) | Абстрактный класс `Clock` с `today(): string` — он же токен DI. `SystemClock` берёт локальную дату сервера (7.1). Функции для дат `YYYY-MM-DD`, например `addDays`: их используют фильтр `due`, уведомления и тестовые данные |
-| `AuthModule` | `AuthController` (6). Стратегии Google и GitHub, своё хранилище `state` и PKCE verifier на подписанной cookie. `SessionService` — подпись и проверка JWT, установка и удаление cookie `todo_session`; модуль его экспортирует для gateway. Глобальный `JwtAuthGuard`, декораторы `@Public()` и `@CurrentUser()`. Тестовый вход подключается, только если `AUTH_TEST_LOGIN=true` и `NODE_ENV` не `production` |
+| `AuthModule` | `AuthController` (6). Стратегии Google и GitHub, своё хранилище `state` и PKCE verifier на подписанной cookie `todo_oauth_<provider>`. `GoogleAuthGuard` и `GithubAuthGuard` при ошибке входа не бросают 401, а оставляют `request.user = null`: контроллер перенаправляет на `/login?error=oauth_failed`. `SessionService` — подпись JWT, установка и удаление cookie `todo_session`, `authenticate()` — пользователь по cookie; модуль его экспортирует для тестового входа и gateway. Глобальный `JwtAuthGuard` (`APP_GUARD`), декораторы `@Public()` и `@CurrentUser()` |
+| `TestLoginModule` | `POST /api/auth/test-login`. Подключается в `AppModule` через `ConditionalModule.registerWhen()`, только если `AUTH_TEST_LOGIN=true` и `NODE_ENV` не `production`: иначе маршрута нет вовсе |
 | `UsersModule` | `UsersService`: upsert по (`provider`, `providerUserId`), поиск по id, сохранение настроек уведомлений |
 | `ListsModule` | CRUD списков (7.3). Счётчики `taskCount` и `openTaskCount` через `_count` с фильтром по статусу. `findOwned(userId, listId)` — общий метод проверки владельца, при чужом списке 404 |
 | `TasksModule` | `/lists/:listId/tasks`, `/tasks` («All tasks») и `/tasks/:id`. Оба списочных запроса идут через один метод поиска с необязательным `listId` (7.4). Сервис заполняет `searchText` при каждом сохранении и сортирует результат в коде |
@@ -49,26 +50,28 @@ NotificationsModule ─> AuthModule (SessionService), UsersModule, ClockModule
 ### 2.3. Сквозные правила
 
 - **Владелец.** Каждый метод сервисов списков, задач и прочтений получает `userId` первым аргументом и фильтрует по нему. Чужой или несуществующий ресурс — `NotFoundException`, то есть 404 (7.1).
-- **Текущий пользователь.** `JwtAuthGuard` проверяет JWT из cookie и загружает пользователя по `sub`. Нет пользователя — 401 (7.1). Контроллеры получают его через `@CurrentUser()`.
+- **Текущий пользователь.** `JwtAuthGuard` вызывает `SessionService.authenticate()`: проверка JWT из cookie, загрузка пользователя по `sub` и проверка, что JWT выпущен не раньше, чем создан пользователь. Не прошло — 401 (7.1). Контроллеры получают пользователя через `@CurrentUser()`.
 - **Дата.** «Сегодня» — только `Clock.today()`. Тесты подменяют `Clock` через `overrideProvider(Clock)`.
 - **Ошибки.** REST-ошибки проходят через exception filter (7.2). Ошибки в сообщениях WebSocket не бросаются, а отправляются событием `error` (8.4), соединение остаётся открытым.
 
 ### 2.4. Вход (F1)
 
 ```
-GET /api/auth/google ──> стратегия: state и PKCE verifier в подписанную cookie ──> Google
-GET /api/auth/google/callback ──> проверка state ──> обмен code на токен ──> профиль
-  ──> UsersService.upsert ──> SessionService ставит todo_session ──> redirect FRONTEND_URL
+GET /api/auth/google ──> стратегия: state и PKCE verifier в cookie todo_oauth_google ──> Google
+GET /api/auth/google/callback ──> проверка state, cookie удаляется ──> обмен code на токен
+  ──> профиль ──> UsersService.upsertFromProvider ──> SessionService ставит todo_session
+  ──> redirect FRONTEND_URL
   при ошибке ──> redirect /login?error=oauth_failed
 ```
 
-GitHub устроен так же, но без PKCE. Email берётся из `GET /user/emails` (6).
+GitHub устроен так же, но без PKCE. Email — основной подтверждённый из `GET /user/emails`: стратегия создаётся с `allRawEmails: true`, иначе `passport-github2` берёт основной адрес без проверки `verified` (6).
 
 ### 2.5. WebSocket (F5)
 
 Каждое соединение хранит своё состояние: `userId`, таймер и id из последней отправки. Gateway ведёт словарь «`userId` → открытые соединения».
 
-- **Подключение:** проверить `Origin`, затем cookie через `SessionService` и наличие пользователя; при ошибке закрыть с кодом 4401. Иначе зарегистрировать соединение, отправить набор с `reason: "connect"` и запустить таймер с интервалом из настроек пользователя.
+- **Подключение:** в `handleConnection` проверить `Origin`, затем cookie через `SessionService.authenticate()` — ту же проверку, что у `JwtAuthGuard`; при ошибке закрыть с кодом 4401. Иначе зарегистрировать соединение, отправить набор с `reason: "connect"` и запустить таймер с интервалом из настроек пользователя.
+- **Глобальный guard и сообщения (замечание `security-reviewer` в F1).** `APP_GUARD` действует и на обработчики `@SubscribeMessage`, а у ws-клиента нет `cookies`: без доработки каждое сообщение получит отказ. В `JwtAuthGuard` нужно явно обработать `context.getType() === 'ws'` — пускать только соединение, прошедшее проверку при подключении. Не ставить на gateway `@Public()`: на подключение guard'ы не действуют, проверка там — только `handleConnection`.
 - **Тик таймера:** пересчитать набор и отправить, только если набор id изменился. Тик — отдельный метод, тесты могут вызвать его напрямую, не дожидаясь интервала (10.3).
 - **`subscribe`:** сохранить настройки через `UsersService`. Во всех соединениях пользователя перезапустить таймер и отправить `subscribed` и набор (8.3).
 - **`ack`:** оставить только id из текущего набора пользователя, сохранить `NotificationAck`, отправить набор.
@@ -83,15 +86,20 @@ Standalone-компоненты, без Zone.js, состояние — на с�
 ### 3.1. Структура
 
 ```
-core/       AuthService — user (signal), loadMe() для provideAppInitializer, logout()
-            authGuard, guestGuard; errorInterceptor — 401 → /login, иначе toast
+core/       AuthService (auth.service.ts) — user (signal), loadMe() для
+              provideAppInitializer, logout(), clear()
+            authGuard, guestGuard (auth.guards.ts); errorInterceptor
+              (error.interceptor.ts) — 401 → /login, иначе toast; запросы с
+              меткой SKIP_ERROR_HANDLING (http-context.ts) не трогает
             NotificationsSocket — WebSocket, переподключение 1, 2, 4 … 30 с,
               signals status и notifications, subscribe(), ack(), 4401 → /login
             ListsStore — lists, loading, error; create, rename, remove, reload
             даты — Date ↔ YYYY-MM-DD по локальным компонентам
 layout/     ShellComponent — шапка, MatSidenav (side, < 768px — over),
               router-outlet
-            AppHeader — ConnectionStatus, NotificationBell, UserMenu
+            UserMenu — аватар, имя, меню с Logout; до F5 стоит прямо в шапке
+              Shell
+            AppHeader (F5) — ConnectionStatus, NotificationBell, UserMenu
             ListsSidebar, ListDialog (New list и Rename)
 features/   auth/LoginPage
             lists/HomePage — `/`: переход на первый список или пустое состояние
@@ -138,7 +146,8 @@ shared/ui/  EmptyState — четыре пустых состояния (9.6)
 - **Тест-раннер — Vitest** (ESM-шаблон Nest 12), версия 5.1 в обеих частях: на Vitest 4.1 из шаблона npm 10 падает.
   - Файлы e2e идут по очереди через `fileParallelism: false` в `vitest.config.e2e.ts`.
   - Тестовая база `test.db` пересоздаётся в `globalSetup`, переменные тестов задаются в `test.env` и важнее `.env`.
-  - Фейковые таймеры — `vi.useFakeTimers()`; `nock` перехватывает модули `http`/`https` Node — проверить в F1 на обмене кода у Google.
+  - Фейковые таймеры — `vi.useFakeTimers()`. `nock` перехватывает модули `http`/`https` Node — проверено в F1: обмен кода и профиль у Google и GitHub подменяются без дополнительной настройки. Библиотека `oauth` передаёт токен Google в query-параметре `access_token`, а GitHub — в заголовке `Authorization`.
+  - Тестам F2–F5 вход не нужен: `createSession(app)` из `test/helpers/session.ts` создаёт пользователя и cookie сессии, `createTestApp()` из `test/helpers/app.ts` собирает приложение как `main.ts`.
 - **Другое, что пригодится дальше:**
   - `ng serve` берёт `PORT` из окружения поверх любых настроек порта — переменную не задавать в окружении (README);
   - `shared/` подключается как пакет только с условием `types`: `nest build` его не собирает и за `rootDir` не выходит;

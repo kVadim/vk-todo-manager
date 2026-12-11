@@ -7,9 +7,10 @@ import {
 } from '@angular/material/sidenav';
 import { MatToolbar } from '@angular/material/toolbar';
 import { RouterOutlet } from '@angular/router';
+import { UserMenu } from '../user-menu/user-menu';
 
 // Оболочка приложения после входа (spec 9.2): шапка, боковая панель со
-// списками и основная область. Пока пустая — наполняется в F1, F2, F5, F6.
+// списками и основная область. Наполняется в F2, F5, F6.
 @Component({
   imports: [
     MatIcon,
@@ -18,6 +19,7 @@ import { RouterOutlet } from '@angular/router';
     MatSidenavContent,
     MatToolbar,
     RouterOutlet,
+    UserMenu,
   ],
   selector: 'app-shell',
   styleUrl: './shell.scss',

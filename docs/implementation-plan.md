@@ -141,7 +141,7 @@
 - [x] `npm run test`, `npm run lint`, `npm run typecheck` проходят (2026-11-30)
 - [x] Коммит (2026-11-30)
 
-## 6. Донастройка Claude Code (план CC, разделы 4–6)
+## 6. Донастройка Claude Code (план CC, разделы 4–6) — готово 2026-11-30, a7b8a7e
 
 - [x] `/init`: дополнить `CLAUDE.md` реальными командами, убрать лишнее (2026-11-30)
   - Факт: добавлены разделы Architecture и Tests, команды одного теста (проверены), сборки, форматирования и новой миграции. Строка «Before starting work…» остаётся до хука `SessionStart` (шаг 5). Правил Cursor, Copilot, Codex и Gemini нет
@@ -171,15 +171,24 @@
 
 ### F1 — вход через Google и GitHub (spec 6)
 
-- [ ] GitHub Developer Settings: создать OAuth App с Homepage URL `http://localhost:4200` и callback URL `http://localhost:4200/api/auth/github/callback`; Client ID и secret сохранить в менеджере паролей и вписать в `backend/.env` (вручную, перенесено из раздела 1)
-- [ ] План утверждён: `docs/plans/F1-auth.md`
-- [ ] Бэкенд: стратегии Google (OIDC и PKCE) и GitHub, проверка `state`, cookie `todo_session`, `/api/auth/me`, выход, тестовый вход за `AUTH_TEST_LOGIN`
-- [ ] Фронтенд: страница входа с ошибкой `oauth_failed`, `provideAppInitializer` с вызовом `/me`, guard'ы, interceptor (401 → `/login`), меню пользователя с Logout
-- [ ] Тесты SSO для обоих провайдеров (spec 10.1)
-- [ ] `security-reviewer`: серьёзных замечаний нет
-- [ ] Вручную: вход через настоящие Google и GitHub, вход сохраняется после обновления страницы, выход работает
-- [ ] README: настройка Google и GitHub OAuth, переменные окружения
-- [ ] Коммит
+- [x] GitHub Developer Settings: создать OAuth App с Homepage URL `http://localhost:4200` и callback URL `http://localhost:4200/api/auth/github/callback`; Client ID и secret сохранить в менеджере паролей и вписать в `backend/.env` (вручную, перенесено из раздела 1) (2026-12-10)
+- [x] План утверждён: `docs/plans/F1-auth.md` (2026-12-11)
+- [x] Бэкенд: стратегии Google (OIDC и PKCE) и GitHub, проверка `state`, cookie `todo_session`, `/api/auth/me`, выход, тестовый вход за `AUTH_TEST_LOGIN` (2026-12-11)
+  - Факт: `/api/auth/me` до F5 отдаётся без `notificationSettings` — полей настроек в `User` ещё нет. Стратегия GitHub создана с `allRawEmails: true`: без этой опции `passport-github2` берёт основной email без проверки `verified`. `APP_GUARD` объявлен в `AuthModule`, а не в `AppModule`. Тестовый вход подключается через `ConditionalModule` из `@nestjs/config`. Проверено запуском: redirect к Google (с PKCE) и GitHub, `oauth_failed` при неверном `state` и отказе, 401 без cookie
+- [x] Фронтенд: страница входа с ошибкой `oauth_failed`, `provideAppInitializer` с вызовом `/me`, guard'ы, interceptor (401 → `/login`), меню пользователя с Logout (2026-12-11)
+  - Факт: метка `SKIP_ERROR_HANDLING` (запросы `/me` и `logout` interceptor не обрабатывает) вынесена в `core/http-context.ts`, чтобы сервис и interceptor не импортировали друг друга по кругу. `UserMenu` стоит прямо в шапке `Shell`, `AppHeader` — в F5. `app.spec.ts` переписан под guard'ы. Прокси проверен на порту 4300 (4200 был занят другим процессом): переходы браузера на `/api/auth/*` доходят до бэкенда. Начальный бандл — 480 кБ при пороге предупреждения 500 кБ
+- [x] Тесты SSO для обоих провайдеров (spec 10.1) (2026-12-11)
+  - Факт: кроме обязательного теста SSO (`auth-sso.e2e-spec.ts`, 19 тестов) написаны тесты сессии и выхода (`auth-session.e2e-spec.ts`), включённого тестового входа (`auth-test-login.e2e-spec.ts`, флаг через `vi.hoisted()`), unit-тесты условия тестового входа и перевода профилей. Хелперы `createTestApp()` и `createSession()` — для тестов F2–F5. `nock` перехватывает обмен кода без доп. настройки; токен Google библиотека `oauth` передаёт в query `access_token`
+- [x] Тесты фронтенда: `AuthService`, guard'ы, interceptor, страница входа, меню пользователя (`frontend-test-writer`) (добавлено) (2026-12-11)
+  - Факт: 18 новых тестов в 5 файлах, страница входа проверяется по шаблону (адреса ссылок, блок ошибки), меню пользователя — по логике класса
+- [x] `security-reviewer`: серьёзных замечаний нет (2026-12-11)
+  - Факт: критических и высоких нет; по решению исправлены 2 средних и 4 низких (`docs/plans/F1-auth.md`, раздел 12): `iat` не раньше `createdAt` пользователя, `providerUserId` тестового входа с префиксом `test-`, бэкенд слушает только `127.0.0.1`, 403 на изменяющие запросы с чужим `Origin`, cookie состояния удаляется на каждом callback, очистка текста в логе, строже проверка `FRONTEND_URL` и `NODE_ENV`. Spec обновлён (3, 6, 7.1, 7.2, 11). Не исправлялись L4 (`aud` в JWT) и L6 (токен Google в query) — обоснование в плане фичи
+- [x] Вручную: вход через настоящие Google и GitHub, вход сохраняется после обновления страницы, выход работает (2026-12-11)
+  - Факт: GitHub прошёл с первого раза. Google сначала возвращал на `/login?error=oauth_failed`, в логе бэкенда — `TokenError: The provided client secret is invalid`: секрет в `backend/.env` записан верно, но клиент Google его больше не принимал. В Google Auth Platform → Clients выпущен новый секрет (Add secret), после перезапуска `npm run dev` вход работает. Строка `WARN [OAuth …] Sign-in failed` в консоли бэкенда сразу показала причину
+- [x] README: настройка Google и GitHub OAuth, переменные окружения (2026-12-11)
+  - Факт: кроме настройки провайдеров и переменных добавлены разделы «Sign-in and sessions» и «Test sign-in», таблица эндпоинтов входа, правило 403 для чужого `Origin`, что покрыто тестами, типичные ошибки Google (в том числе «client secret is invalid»)
+- [x] Коммит (2026-12-11)
+  - Факт: перед коммитом `requirements-auditor` — MISSING нет; по его замечаниям поправлены документы (план фичи 2.4, spec 6, README). Не закрыты необязательные тесты: проверка переменных при старте и флага `Secure` в production, подключение `provideAppInitializer`, перенаправление `**`, лог тестового входа
 
 ### F2 — списки (spec 5, 7.3, 9.2)
 

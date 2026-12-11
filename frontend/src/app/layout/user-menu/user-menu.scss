@@ -1,0 +1,13 @@
+.user-menu__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+// Круглый аватар 32px; у иконки-заглушки размер шрифта равен размеру.
+.user-menu__avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 32px;
+}
