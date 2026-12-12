@@ -1,6 +1,50 @@
 @if (list(); as list) {
-  <h1 class="task-list-page__title">{{ list.name }}</h1>
+  <div class="task-list-page__header">
+    <h1 class="task-list-page__title">{{ list.name }}</h1>
+    <button matButton="filled" (click)="createTask()">
+      <mat-icon>add</mat-icon>
+      New task
+    </button>
+  </div>
 
-  <!-- Задачи и кнопка New task появятся в F3 -->
-  <app-empty-state icon="task_alt" title="No tasks yet" />
+  <!-- Место под полосу загрузки занято всегда: список не прыгает. -->
+  <div class="task-list-page__progress">
+    @if (tasks.isLoading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading tasks" />
+    }
+  </div>
+
+  @if (tasks.error()) {
+    <div class="task-list-page__error">
+      <p class="task-list-page__error-text">Tasks could not be loaded.</p>
+      <button matButton="outlined" (click)="retry()">Retry</button>
+    </div>
+  } @else if (tasks.hasValue()) {
+    @if (tasks.value().length === 0) {
+      <app-empty-state
+        icon="task_alt"
+        title="No tasks yet"
+        message="Add the first task of this list."
+      >
+        <button matButton="filled" (click)="createTask()">
+          <mat-icon>add</mat-icon>
+          New task
+        </button>
+      </app-empty-state>
+    } @else {
+      <ul class="task-list-page__tasks">
+        @for (task of tasks.value(); track task.id) {
+          <li>
+            <app-task-item
+              [task]="task"
+              [today]="today"
+              (statusChange)="changeStatus(task, $event)"
+              (edit)="editTask(task)"
+              (remove)="deleteTask(task)"
+            />
+          </li>
+        }
+      </ul>
+    }
+  }
 }

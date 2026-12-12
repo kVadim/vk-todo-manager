@@ -10,10 +10,11 @@ import { createValidationPipe } from './common/validation.js';
 import { validateEnv } from './config/env.js';
 import { ListsModule } from './lists/lists.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { SampleDataModule } from './sample-data/sample-data.module.js';
+import { TasksModule } from './tasks/tasks.module.js';
 import { UsersModule } from './users/users.module.js';
 
-// Корневой модуль приложения. Модули фич (задачи, уведомления)
-// подключаются сюда в F3–F5.
+// Корневой модуль приложения. Модуль уведомлений подключится сюда в F5.
 @Module({
   imports: [
     // Читает backend/.env и проверяет переменные при старте (spec 11).
@@ -26,6 +27,8 @@ import { UsersModule } from './users/users.module.js';
     UsersModule,
     AuthModule,
     ListsModule,
+    TasksModule,
+    SampleDataModule,
     // Тестовый вход: если флаг выключен, модуль не подключается вовсе и
     // маршрута нет (spec 6). Условие проверяется один раз при старте,
     // после загрузки .env.

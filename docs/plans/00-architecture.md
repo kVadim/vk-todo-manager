@@ -29,11 +29,11 @@
 | `AuthModule` | `AuthController` (6). Стратегии Google и GitHub, своё хранилище `state` и PKCE verifier на подписанной cookie `todo_oauth_<provider>`. `GoogleAuthGuard` и `GithubAuthGuard` при ошибке входа не бросают 401, а оставляют `request.user = null`: контроллер перенаправляет на `/login?error=oauth_failed`. `SessionService` — подпись JWT, установка и удаление cookie `todo_session`, `authenticate()` — пользователь по cookie; модуль его экспортирует для тестового входа и gateway. Глобальный `JwtAuthGuard` (`APP_GUARD`), декораторы `@Public()` и `@CurrentUser()` |
 | `TestLoginModule` | `POST /api/auth/test-login`. Подключается в `AppModule` через `ConditionalModule.registerWhen()`, только если `AUTH_TEST_LOGIN=true` и `NODE_ENV` не `production`: иначе маршрута нет вовсе |
 | `UsersModule` | `UsersService`: upsert по (`provider`, `providerUserId`), поиск по id, сохранение настроек уведомлений |
-| `ListsModule` | CRUD списков (7.3). Счётчики `taskCount` и `openTaskCount` через `_count` с фильтром по статусу. `findOwned(userId, listId)` — общий метод проверки владельца, при чужом списке 404 |
-| `TasksModule` | `/lists/:listId/tasks`, `/tasks` («All tasks») и `/tasks/:id`. Оба списочных запроса идут через один метод поиска с необязательным `listId` (7.4). Сервис заполняет `searchText` при каждом сохранении и сортирует результат в коде |
-| `SampleDataModule` | `POST /api/sample-data` (7.3). Создаёт данные через `ListsService` и `TasksService`, чтобы не обходить `searchText` и проверки |
+| `ListsModule` | CRUD списков (7.3). Счётчики `taskCount` и `openTaskCount` — одним `task.groupBy` по (`listId`, `status`) для всех списков пользователя: у `_count` нельзя два счётчика одной связи. `findOwned(userId, listId)` — общий метод проверки владельца, при чужом списке 404 |
+| `TasksModule` | `/lists/:listId/tasks`, `/tasks` («All tasks», F4) и `/tasks/:id`. Оба списочных запроса идут через один метод поиска с необязательным `listId` (7.4). Сервис заполняет `searchText` (`toSearchText()`) при каждом сохранении, `userId` задачи берёт из проверенного списка и сортирует результат в коде (`compareTasks()`). В DTO `null` допустим только в `dueDate`: для остальных полей `@ValidateIf(isPresent)` вместо `@IsOptional()`; дата — `@IsCalendarDate()`. Фильтры F4 — DTO query-параметров (`search`, `status`, `priority`, `due`): без него неизвестные параметры молча игнорируются, а с ним глобальный pipe отвечает на них 400 |
+| `SampleDataModule` | `POST /api/sample-data` (7.3). Создаёт данные через `ListsService` и `TasksService`, чтобы не обходить `searchText` и проверки. Сроки — от `Clock.today()` через `addDays`. Если списки уже есть — 409 |
 | `NotificationsModule` | `NotificationsService` — расчёт набора уведомлений и `ack` (8.2). `NotificationsGateway` — соединения `/ws` (8.1, 8.3) |
-| `common/` | Exception filter и `exceptionFactory`, который превращает ошибки class-validator в `details[]` (7.2). `ParseIdPipe` — `id` из пути, целое 1…2147483647 в десятичной записи без знака и ведущих нулей, иначе 400 с `details` (7.1). Глобальный `ValidationPipe` параметры пути не приводит к числу (`ApiValidationPipe`), иначе `ParseIdPipe` видел бы 1000 вместо «1e3». `orNotFound()` — ошибку Prisma P2025 у `update` и `delete` с `where: { id, userId }` превращает в 404 |
+| `common/` | Exception filter и `exceptionFactory`, который превращает ошибки class-validator в `details[]` (7.2). `ParseIdPipe` — `id` из пути, целое 1…2147483647 в десятичной записи без знака и ведущих нулей, иначе 400 с `details` (7.1). Глобальный `ValidationPipe` параметры пути не приводит к числу (`ApiValidationPipe`), иначе `ParseIdPipe` видел бы 1000 вместо «1e3». `orNotFound()` — ошибку Prisma P2025 у `update` и `delete` с `where: { id, userId }` превращает в 404; `create` задачи передаёт ему P2003 (список удалили между проверкой и вставкой). `ApiValidationPipe` до преобразования проверяет глубину тела и query без рекурсии: больше 10 уровней — 400, иначе `class-transformer` переполнял стек. `@MaxTextLength()` — длина по `String.length`, как у `Validators.maxLength` на фронтенде (spec 5), вместо `@MaxLength()` |
 
 ### 2.2. Зависимости
 
@@ -93,8 +93,11 @@ core/       AuthService (auth.service.ts) — user (signal), loadMe() для
               меткой SKIP_ERROR_HANDLING (http-context.ts) не трогает
             NotificationsSocket — WebSocket, переподключение 1, 2, 4 … 30 с,
               signals status и notifications, subscribe(), ack(), 4401 → /login
-            ListsStore (lists.store.ts) — lists, loading, loaded, error; load, create,
-              rename, remove, reset; загружает и сбрасывает Shell
+            ListsStore (lists.store.ts) — lists, loading, loaded, error; load,
+              refresh (без полосы загрузки, ради счётчиков), createSampleData,
+              create, rename, remove, reset; загружает и сбрасывает Shell
+            dates.ts — YYYY-MM-DD ↔ Date по локальным компонентам, formatDueDate
+            form-errors.ts — applyServerErrors, errorText, validationDetails
             даты — Date ↔ YYYY-MM-DD по локальным компонентам
 layout/     ShellComponent — шапка, MatSidenav (side, < 768px — over),
               router-outlet
@@ -106,7 +109,9 @@ layout/     ShellComponent — шапка, MatSidenav (side, < 768px — over),
             ListDialog (New list и Rename), openListDialog()
 features/   auth/LoginPage
             lists/HomePage — `/`: переход на первый список или пустое состояние
-            tasks/TaskListPage — `/lists/:listId` и `/tasks` («All tasks»);
+            tasks/TasksApi — create, update, remove; tasksUrl для httpResource
+            tasks/TaskListPage — `/lists/:listId` и `/tasks` («All tasks», F4),
+              задачи через httpResource;
               TaskFilters; TaskItem (строка или карточка, в «All tasks» —
               с названием списка); TaskDialog (в «All tasks» — с выбором списка)
             notifications/NotificationPanel — CDK Overlay, группы, настройки;
@@ -124,7 +129,7 @@ shared/ui/  EmptyState — четыре пустых состояния (9.6), �
 - **URL API — только из числовых id.** `TaskListPage` и остальные экраны строят адреса запросов (`/api/lists/${id}/tasks` и т. п.) из числового `id` списка из `ListsStore` или проверенного параметра (`/^[1-9]\d*$/`), а не из сырого параметра маршрута: Angular декодирует `%2F`, и ссылка вида `/lists/..%2Fsample-data` увела бы запрос с cookie пользователя на другой путь API (замечание `security-reviewer` в F2).
 - **Задачи.** `TaskListPage` получает `listId` (его нет в «All tasks») и фильтры из маршрута и query-параметров и загружает задачи при каждом изменении. После создания, изменения или удаления задачи перезагружает задачи и `ListsStore`, чтобы обновились счётчики в боковой панели.
 - **Уведомления.** `NotificationsSocket` подключается, когда появился пользователь, и отключается при выходе. Колокольчик и панель читают сигнал `notifications`, `NotificationToasts` сравнивает новый набор с уже показанными id.
-- **Ошибки.** Как не показывать ошибку 400 дважды — toast от interceptor'а и сообщение у поля в диалоге (9.3, 9.6), — решается в F3.
+- **Ошибки.** Запросы диалогов помечаются `INLINE_VALIDATION_ERRORS` (`core/http-context.ts`): на 400 с `details` interceptor не показывает toast, а диалог ставит ошибки у полей через `applyServerErrors()` (`core/form-errors.ts`). Тексты ошибок — `computed` от `control.events`: события приходят и при вводе, и при `setErrors` с ошибкой сервера (9.3, 9.6).
 
 ---
 

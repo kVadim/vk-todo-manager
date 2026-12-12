@@ -65,8 +65,8 @@ export class ListsSidebar {
   // показывает interceptor, список тогда остаётся на месте.
   async confirmDelete(list: TaskList): Promise<void> {
     const confirmed = await openConfirmDialog(this.dialog, {
-      title: `Delete "${list.name}"?`,
-      message: 'The list will be deleted. This cannot be undone.',
+      title: deleteListTitle(list),
+      message: 'The list and its tasks will be deleted. This cannot be undone.',
       confirmLabel: 'Delete',
     });
     if (!confirmed) {
@@ -79,4 +79,17 @@ export class ListsSidebar {
       // Toast уже показан interceptor'ом.
     }
   }
+}
+
+// Текст подтверждения (spec 9.3): «Delete "Work" and its 12 tasks?», для
+// одной задачи — «its 1 task», без задач — просто «Delete "Work"?».
+function deleteListTitle(list: TaskList): string {
+  const count = list.taskCount;
+  if (count === 0) {
+    return `Delete "${list.name}"?`;
+  }
+
+  const tasks = count === 1 ? 'task' : 'tasks';
+
+  return `Delete "${list.name}" and its ${count} ${tasks}?`;
 }

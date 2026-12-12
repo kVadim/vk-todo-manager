@@ -1,5 +1,6 @@
 import {
   HttpClient,
+  HttpContext,
   HttpErrorResponse,
   provideHttpClient,
   withInterceptors,
@@ -13,7 +14,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { errorInterceptor } from './error.interceptor';
-import { skipErrorHandling } from './http-context';
+import { inlineValidationErrors, skipErrorHandling } from './http-context';
 
 // Общая обработка ошибок HTTP (spec 9.6): 401 -> /login, остальное -> toast;
 // ошибка всегда уходит вызывающему коду.
@@ -48,7 +49,7 @@ describe('errorInterceptor', () => {
   function fail(
     body: string | object | null,
     status: number,
-    context?: ReturnType<typeof skipErrorHandling>,
+    context?: HttpContext,
   ): HttpErrorResponse[] {
     const errors: HttpErrorResponse[] = [];
     client.get('/api/x', { context }).subscribe({
@@ -114,5 +115,63 @@ describe('errorInterceptor', () => {
     expect(navigateByUrl).not.toHaveBeenCalled();
     expect(snackBar.open).not.toHaveBeenCalled();
     expect(errors[0].status).toBe(401);
+  });
+
+  const validationError = {
+    statusCode: 400,
+    error: 'Bad Request',
+    message: 'Validation failed',
+    details: [{ field: 'title', message: 'title is too long' }],
+  };
+
+  it('shows no toast for a marked request with a 400 with details', () => {
+    // Такие ошибки форма показывает у полей.
+    const errors = fail(validationError, 400, inlineValidationErrors());
+
+    expect(snackBar.open).not.toHaveBeenCalled();
+    expect(errors[0].status).toBe(400);
+  });
+
+  it('still goes to /login on 401 for a marked request', () => {
+    const errors = fail(null, 401, inlineValidationErrors());
+
+    expect(auth.clear).toHaveBeenCalledOnce();
+    expect(navigateByUrl).toHaveBeenCalledExactlyOnceWith('/login');
+    expect(snackBar.open).not.toHaveBeenCalled();
+    expect(errors[0].status).toBe(401);
+  });
+
+  it('shows a toast for a 400 with details without the token', () => {
+    fail(validationError, 400);
+
+    expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(
+      'Validation failed',
+      'Close',
+      { duration: 5000 },
+    );
+  });
+
+  it('shows a toast for a marked request with a 400 without details', () => {
+    fail(
+      { statusCode: 400, error: 'Bad Request', message: 'Bad input' },
+      400,
+      inlineValidationErrors(),
+    );
+
+    expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(
+      'Bad input',
+      'Close',
+      { duration: 5000 },
+    );
+  });
+
+  it('shows a toast for a marked request with another error', () => {
+    fail('oops', 500, inlineValidationErrors());
+
+    expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(
+      'Something went wrong',
+      'Close',
+      { duration: 5000 },
+    );
   });
 });

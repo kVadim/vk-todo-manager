@@ -1,4 +1,9 @@
+@use '@angular/cdk' as cdk;
 @use '@angular/material' as mat;
+
+// Класс cdk-visually-hidden: текст для экранных дикторов, невидимый на
+// экране (подписи к счётчикам и значкам просрочки).
+@include cdk.a11y-visually-hidden();
 
 // Тема Material 3, только светлая (spec 9.7). mat.theme выдаёт системные
 // токены --mat-sys-* (цвета, шрифты, скругления, тени) — компоненты и наши

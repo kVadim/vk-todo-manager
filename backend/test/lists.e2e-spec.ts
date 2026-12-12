@@ -77,6 +77,8 @@ describe('Lists (e2e)', () => {
       expect(response.body).toEqual({
         id: expect.any(Number) as number,
         name: 'Work',
+        taskCount: 0,
+        openTaskCount: 0,
       });
       expect(await getLists(cookie)).toEqual([response.body]);
     });
@@ -103,8 +105,15 @@ describe('Lists (e2e)', () => {
         .send({ name: '  New  ' });
 
       expect(response.status).toBe(200);
-      expect(response.body).toEqual({ id: list.id, name: 'New' });
-      expect(await getLists(cookie)).toEqual([{ id: list.id, name: 'New' }]);
+      expect(response.body).toEqual({
+        id: list.id,
+        name: 'New',
+        taskCount: 0,
+        openTaskCount: 0,
+      });
+      expect(await getLists(cookie)).toEqual([
+        { id: list.id, name: 'New', taskCount: 0, openTaskCount: 0 },
+      ]);
     });
 
     it('deletes a list with 204 and then returns 404 for it', async () => {

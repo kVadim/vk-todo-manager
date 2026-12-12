@@ -8,6 +8,12 @@
       <input matInput formControlName="name" autocomplete="off" />
       <mat-error>{{ nameError() }}</mat-error>
     </mat-form-field>
+
+    @if (formError(); as formError) {
+      <p class="list-dialog__error" role="alert">
+        {{ formError }}
+      </p>
+    }
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">

@@ -9,7 +9,15 @@
       "Bash(git diff *)",
       "Bash(git log *)",
       "Bash(npx prisma generate *)",
-      "Bash(npx ng generate *)"
+      "Bash(npx ng generate *)",
+      "Bash(npm view *)",
+      "Bash(npm ls *)",
+      "Bash(npm run lint)",
+      "Bash(npm run test)",
+      "Bash(npm run typecheck)",
+      "Bash(npm run build)",
+      "Bash(npm audit)",
+      "mcp__claude-vscode__getDiagnostics"
     ],
     "ask": [
       "Bash(npm install *)",

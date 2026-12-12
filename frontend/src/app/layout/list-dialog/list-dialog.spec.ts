@@ -1,10 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import type { TaskList } from '@vk-todo/shared';
 import { ListsStore } from '../../core/lists.store';
 import { ListDialog, type ListDialogData } from './list-dialog';
 
-const WORK: TaskList = { id: 1, name: 'Work' };
+const WORK: TaskList = { id: 1, name: 'Work', taskCount: 0, openTaskCount: 0 };
 
 // Диалог New list / Rename (spec 9.2): проверка названия после обрезки
 // пробелов, сохранение через store и поведение при ошибке.
@@ -90,7 +91,12 @@ describe('ListDialog', () => {
   });
 
   it('renames the given list and closes with the result', async () => {
-    const renamed: TaskList = { id: 1, name: 'Job' };
+    const renamed: TaskList = {
+      id: 1,
+      name: 'Job',
+      taskCount: 0,
+      openTaskCount: 0,
+    };
     store.rename.mockResolvedValue(renamed);
     const dialog = setup({ list: WORK });
     expect(dialog.form.controls.name.value).toBe('Work');
@@ -113,5 +119,30 @@ describe('ListDialog', () => {
 
     expect(dialog.saving()).toBe(false);
     expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+
+  it('puts server 400 details on the name or above the buttons', async () => {
+    store.create.mockRejectedValue(
+      new HttpErrorResponse({
+        status: 400,
+        error: {
+          statusCode: 400,
+          error: 'Bad Request',
+          message: 'Validation failed',
+          details: [
+            { field: 'name', message: 'name is taken' },
+            { field: 'other', message: 'other is wrong' },
+          ],
+        },
+      }),
+    );
+    const dialog = setup();
+    dialog.form.controls.name.setValue('Work');
+
+    await dialog.save();
+
+    expect(dialog.nameError()).toBe('name is taken');
+    expect(dialog.formError()).toBe('other is wrong');
+    expect(dialog.saving()).toBe(false);
   });
 });

@@ -1,0 +1,72 @@
+<h2 mat-dialog-title>{{ title }}</h2>
+
+<form [formGroup]="form" (ngSubmit)="save()">
+  <mat-dialog-content class="task-dialog__content">
+    <mat-form-field>
+      <mat-label>Title</mat-label>
+      <input matInput formControlName="title" autocomplete="off" />
+      <mat-error>{{ titleError() }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Description</mat-label>
+      <textarea matInput formControlName="description" rows="4"></textarea>
+      <mat-error>{{ descriptionError() }}</mat-error>
+    </mat-form-field>
+
+    <div class="task-dialog__row">
+      <mat-form-field>
+        <mat-label>Status</mat-label>
+        <mat-select formControlName="status">
+          @for (option of statusOptions; track option.value) {
+            <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Priority</mat-label>
+        <mat-select formControlName="priority">
+          @for (option of priorityOptions; track option.value) {
+            <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <mat-form-field>
+      <mat-label>Due date</mat-label>
+      <input
+        matInput
+        formControlName="dueDate"
+        [matDatepicker]="picker"
+        autocomplete="off"
+      />
+      @if (hasDueDate()) {
+        <button
+          matIconButton
+          matSuffix
+          type="button"
+          aria-label="Clear due date"
+          (click)="clearDueDate()"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      }
+      <mat-datepicker-toggle matIconSuffix [for]="picker" />
+      <mat-datepicker #picker />
+      <mat-error>{{ dueDateError() }}</mat-error>
+    </mat-form-field>
+
+    @if (formError(); as formError) {
+      <p class="task-dialog__error" role="alert">
+        {{ formError }}
+      </p>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button matButton type="button" mat-dialog-close>Cancel</button>
+    <button matButton="filled" type="submit" [disabled]="saving()">Save</button>
+  </mat-dialog-actions>
+</form>

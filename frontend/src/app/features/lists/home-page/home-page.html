@@ -9,5 +9,13 @@
       <mat-icon>add</mat-icon>
       Create list
     </button>
+    <button
+      matButton="outlined"
+      [disabled]="creatingSampleData()"
+      (click)="createSampleData()"
+    >
+      <mat-icon>auto_awesome</mat-icon>
+      Create sample data
+    </button>
   </app-empty-state>
 }

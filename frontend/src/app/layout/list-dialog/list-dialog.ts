@@ -26,6 +26,7 @@ import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import type { TaskList } from '@vk-todo/shared';
 import { firstValueFrom } from 'rxjs';
+import { applyServerErrors, errorText } from '../../core/form-errors';
 import { ListsStore } from '../../core/lists.store';
 
 // Название списка — от 1 до 100 символов после обрезки пробелов (spec 5).
@@ -85,27 +86,25 @@ export class ListDialog {
     }),
   });
   readonly saving = signal(false);
+  // Ошибка сервера без поля в форме — над кнопками.
+  readonly formError = signal<string | null>(null);
 
-  // Приложение без Zone.js: значение поля как сигнал, чтобы текст ошибки
-  // пересчитывался при вводе. Именно значение, а не статус: статус остаётся
-  // INVALID, когда «пусто» сменяется на «слишком длинно», и computed не
-  // пересчитался бы. К моменту valueChanges проверка уже выполнена.
-  // Показывать ли ошибку, решает MatFormField: после ухода с поля или
-  // попытки сохранить.
-  private readonly nameValue = toSignal(this.form.controls.name.valueChanges, {
-    initialValue: this.form.controls.name.value,
+  // Приложение без Zone.js: события поля как сигнал, чтобы текст ошибки
+  // пересчитывался. Именно events: они приходят и при вводе, и при
+  // setErrors с ошибкой сервера, а каждое событие — новый объект. Сигнал
+  // значения или статуса не изменился бы, когда одна ошибка сменяет другую
+  // при том же статусе INVALID. Показывать ли ошибку, решает MatFormField:
+  // после ухода с поля или попытки сохранить.
+  private readonly nameEvents = toSignal(this.form.controls.name.events, {
+    initialValue: null,
   });
   readonly nameError: Signal<string> = computed(() => {
-    this.nameValue();
-    const name = this.form.controls.name;
+    this.nameEvents();
 
-    if (name.hasError('required')) {
-      return 'Enter a name';
-    }
-
-    return name.hasError('maxlength')
-      ? `Use at most ${NAME_MAX_LENGTH} characters`
-      : '';
+    return errorText(this.form.controls.name, {
+      required: 'Enter a name',
+      maxlength: `Use at most ${NAME_MAX_LENGTH} characters`,
+    });
   });
 
   // Сохраняет и закрывает диалог. Пока запрос идёт, Save недоступна.
@@ -115,6 +114,7 @@ export class ListDialog {
     }
 
     this.saving.set(true);
+    this.formError.set(null);
     const name = this.form.controls.name.value.trim();
 
     try {
@@ -122,7 +122,10 @@ export class ListDialog {
         ? await this.store.rename(this.data.list.id, name)
         : await this.store.create(name);
       this.dialogRef.close(list);
-    } catch {
+    } catch (error) {
+      // 400 — у поля (toast для него interceptor не показывает), остальное —
+      // toast от interceptor'а; диалог остаётся открытым.
+      this.formError.set(applyServerErrors(this.form, error));
       this.saving.set(false);
     }
   }

@@ -1,0 +1,61 @@
+<div class="task-item" [class.task-item--done]="isDone()">
+  <div class="task-item__main">
+    <span class="task-item__title">{{ task().title }}</span>
+
+    <div class="task-item__meta">
+      <!-- Метка приоритета, не кнопка: chip без действий. Высокий
+           приоритет выделен цветом темы, но подпись есть всегда. -->
+      <mat-chip-set [attr.aria-label]="'Priority: ' + priorityLabel()">
+        <mat-chip disableRipple [highlighted]="task().priority === 'HIGH'">
+          {{ priorityLabel() }}
+        </mat-chip>
+      </mat-chip-set>
+
+      @if (dueLabel(); as dueLabel) {
+        <span
+          class="task-item__due"
+          [class.task-item__due--overdue]="isOverdue()"
+        >
+          <mat-icon class="task-item__due-icon">
+            {{ isOverdue() ? 'warning' : 'event' }}
+          </mat-icon>
+          <!-- Просрочка не только цветом и иконкой: экранный диктор
+               прочитает слово. -->
+          @if (isOverdue()) {
+            <span class="cdk-visually-hidden">Overdue:</span>
+          }
+          {{ dueLabel }}
+        </span>
+      }
+    </div>
+  </div>
+
+  <mat-form-field class="task-item__status" subscriptSizing="dynamic">
+    <mat-select
+      [value]="task().status"
+      [aria-label]="'Status of ' + task().title"
+      (selectionChange)="statusChange.emit($event.value)"
+    >
+      @for (option of statusOptions; track option.value) {
+        <mat-option [value]="option.value">{{ option.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <div class="task-item__actions">
+    <button
+      matIconButton
+      [attr.aria-label]="'Edit ' + task().title"
+      (click)="edit.emit()"
+    >
+      <mat-icon>edit</mat-icon>
+    </button>
+    <button
+      matIconButton
+      [attr.aria-label]="'Delete ' + task().title"
+      (click)="remove.emit()"
+    >
+      <mat-icon>delete</mat-icon>
+    </button>
+  </div>
+</div>

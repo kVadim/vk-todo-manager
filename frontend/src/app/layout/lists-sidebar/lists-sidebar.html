@@ -34,7 +34,15 @@
           routerLinkActive="lists-sidebar__link--active"
           ariaCurrentWhenActive="page"
         >
-          {{ list.name }}
+          <span class="lists-sidebar__name">{{ list.name }}</span>
+          <!-- Счётчик незавершённых задач (spec 9.2); для экранного диктора —
+               со словами, а не просто число. -->
+          @if (list.openTaskCount > 0) {
+            <span class="lists-sidebar__count">
+              {{ list.openTaskCount }}
+              <span class="cdk-visually-hidden">open tasks</span>
+            </span>
+          }
         </a>
         <button
           matIconButton

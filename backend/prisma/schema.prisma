@@ -29,13 +29,14 @@ model User {
   updatedAt      DateTime @updatedAt
 
   lists List[]
+  tasks Task[]
 
   // Пользователь определяется парой провайдер + id у провайдера.
   @@unique([provider, providerUserId])
 }
 
-// Список (проект) пользователя (spec 5). Задачи и их каскадное удаление
-// вместе со списком появятся в F3 (модель Task).
+// Список (проект) пользователя (spec 5). Удаление списка удаляет его задачи
+// (spec 4, решение 4).
 model List {
   id        Int      @id @default(autoincrement())
   // Владелец; при удалении пользователя его списки удаляются.
@@ -46,6 +47,39 @@ model List {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  tasks Task[]
+
   // Все запросы к спискам фильтруются по владельцу.
   @@index([userId])
+}
+
+// Задача (spec 5). Статус и приоритет — строки, проверяются в DTO: схема не
+// зависит от поддержки enum в SQLite.
+model Task {
+  id          Int      @id @default(autoincrement())
+  // Удаление списка удаляет его задачи.
+  listId      Int
+  list        List     @relation(fields: [listId], references: [id], onDelete: Cascade)
+  // Дублирует владельца списка: каждый запрос фильтруется по userId
+  // напрямую. Сервис берёт его из проверенного списка.
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // 1–200 символов после обрезки пробелов.
+  title       String
+  description String   @default("")
+  // TODO, IN_PROGRESS или DONE.
+  status      String   @default("TODO")
+  // LOW, MEDIUM или HIGH.
+  priority    String   @default("MEDIUM")
+  // YYYY-MM-DD без времени: даты правильно сравниваются как строки.
+  dueDate     String?
+  // title и description в нижнем регистре (toLowerCase()), для поиска без
+  // учёта регистра в F4. Заполняет сервис при каждом сохранении: SQLite
+  // lower() переводит в нижний регистр только латиницу.
+  searchText  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId, listId])
+  @@index([userId, dueDate])
 }

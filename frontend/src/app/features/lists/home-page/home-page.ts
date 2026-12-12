@@ -3,6 +3,7 @@ import {
   computed,
   effect,
   inject,
+  signal,
   untracked,
   type Signal,
 } from '@angular/core';
@@ -15,8 +16,7 @@ import { openListDialog } from '../../../layout/list-dialog/list-dialog';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 // Маршрут / (spec 9.1): если списки есть — переход на первый, если нет —
-// пустое состояние с кнопкой Create list. Кнопка Create sample data
-// появится в F3.
+// пустое состояние с кнопками Create list и Create sample data (spec 9.6).
 @Component({
   imports: [EmptyState, MatButton, MatIcon],
   selector: 'app-home-page',
@@ -26,6 +26,9 @@ export class HomePage {
   private readonly store = inject(ListsStore);
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
+
+  // Идёт запрос тестовых данных: кнопка недоступна, второго запроса нет.
+  readonly creatingSampleData = signal(false);
 
   // Только после успешной загрузки: пока списки грузятся, экран пустой,
   // без мелькания «No lists yet».
@@ -52,5 +55,16 @@ export class HomePage {
   // После создания первого списка effect выше сам перейдёт на него.
   async createList(): Promise<void> {
     await openListDialog(this.dialog);
+  }
+
+  // Тестовые данные (spec 7.3). После ответа списки в store не пусты, и
+  // effect выше перейдёт на первый. Ошибку (например, 409) покажет toast.
+  async createSampleData(): Promise<void> {
+    this.creatingSampleData.set(true);
+    try {
+      await this.store.createSampleData();
+    } finally {
+      this.creatingSampleData.set(false);
+    }
   }
 }

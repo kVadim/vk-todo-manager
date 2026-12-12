@@ -10,8 +10,8 @@ due-soon tasks over WebSocket.
 - **Tests:** Vitest in both apps
 
 > **Status:** work in progress. The project skeleton (F0), sign-in with
-> Google and GitHub (F1) and lists (F2) are in place; sections marked
-> _Coming in Fx_ are filled in as features land.
+> Google and GitHub (F1), lists (F2) and tasks with sample data (F3) are in
+> place; sections marked _Coming in Fx_ are filled in as features land.
 
 ## Requirements
 
@@ -294,10 +294,31 @@ Covered so far (the list grows with each feature):
   renaming or deleting user A's list, B's `GET /api/lists` contains nothing
   of A, and A's list stays unchanged. Requests from another origin get
   `403`. Deleting a user deletes their lists.
-- **Frontend:** the auth service, the route guards, the HTTP error
-  interceptor, the sign-in page, the user menu, routing into the app shell,
-  the lists store, the list dialog with its validation, the sidebar (delete
-  only after confirmation), the home page and the list page.
+- **Tasks (required part):** a user creates a list and a task in it, and
+  the task comes back in `GET` with its defaults. Tasks can be edited
+  (several fields at once, clearing the due date with `null`) and deleted.
+  The order follows "Task order" below, list counts follow every change,
+  deleting a list deletes its tasks, and the search text is kept in lower
+  case, Cyrillic included.
+- **Validation error format (required part):** invalid tasks get
+  `400 VALIDATION_ERROR` with `details` naming the field: empty or too
+  long titles, `null` where it is not allowed, unknown statuses and
+  priorities, impossible dates such as `2026-02-30`, arrays and objects
+  instead of strings, extra fields such as `listId` or `userId`. A body
+  nested too deeply gets `400` instead of crashing the server.
+- **Access to another user's tasks (required part):** user B gets `404`
+  on reading, adding to, editing and deleting user A's list and tasks, and
+  A's data stays unchanged. A task always belongs to the owner of its
+  list. Requests from another origin get `403`.
+- **Sample data:** two lists with due dates relative to a fixed "today".
+  The answer is `409` for a repeated call, for a user who already has
+  lists, and for the second of two simultaneous requests.
+- **Frontend:** the task form with its validation (required), the task
+  row, the list page with its tasks, the auth service, the route guards,
+  the HTTP error interceptor, the sign-in page, the user menu, routing into
+  the app shell, the lists store, the list dialog with its validation, the
+  sidebar (delete only after confirmation, with the task count) and the
+  home page.
 - The API error format for an unknown route.
 
 ## API
@@ -316,7 +337,8 @@ All errors share one format:
 ```
 
 Validation errors (`400 VALIDATION_ERROR`) also carry `details`: a list of
-`{ field, message }`.
+`{ field, message }`. Malformed JSON and a body nested deeper than 10
+levels get `400 VALIDATION_ERROR` without `details`.
 
 All endpoints except sign-in require the session cookie `todo_session`.
 Without a valid one the answer is `401 UNAUTHORIZED`. Requests that change
@@ -331,21 +353,63 @@ data (`POST`, `PUT`, `PATCH`, `DELETE`) with an `Origin` header other than
 | GET    | `/api/auth/me`                                           | Current user: `{ id, provider, email, displayName, avatarUrl }`                                   |
 | POST   | `/api/auth/logout`                                       | Delete the session cookie; `204`                                                                  |
 | POST   | `/api/auth/test-login`                                   | Development only, see "Test sign-in"                                                              |
-| GET    | `/api/lists`                                             | Lists of the current user in creation order: `[{ id, name }]`                                     |
+| GET    | `/api/lists`                                             | Lists of the current user in creation order: `[{ id, name, taskCount, openTaskCount }]`           |
 | POST   | `/api/lists`                                             | Create a list from `{ name }`; `201` with the list                                                |
 | PATCH  | `/api/lists/:id`                                         | Rename a list with `{ name }`; `200` with the list                                                |
-| DELETE | `/api/lists/:id`                                         | Delete a list (from F3 on, with its tasks); `204`, see "Deleting a list"                          |
+| DELETE | `/api/lists/:id`                                         | Delete a list with its tasks; `204`, see "Deleting a list"                                        |
+| GET    | `/api/lists/:listId/tasks`                               | Tasks of a list, in the order below                                                               |
+| POST   | `/api/lists/:listId/tasks`                               | Create a task from `{ title, description?, status?, priority?, dueDate? }`; `201` with the task   |
+| PATCH  | `/api/tasks/:id`                                         | Change any task fields; `200` with the task                                                       |
+| DELETE | `/api/tasks/:id`                                         | Delete a task; `204`                                                                              |
+| POST   | `/api/sample-data`                                       | Create sample lists and tasks; `201` with the lists, see "Sample data"                            |
 
-- **Data is private.** Every list request works only with the current
-  user's lists. Another user's list answers `404`, exactly like a missing
-  one.
+- **Data is private.** Every list and task request works only with the
+  current user's data. Another user's list or task answers `404`, exactly
+  like a missing one.
 - **List names** are trimmed and must then be 1–100 characters. Names may
   repeat.
+- **List counts.** Every response with lists carries `taskCount` (all
+  tasks) and `openTaskCount` (tasks not `DONE`, the number in the
+  sidebar).
 - **Ids in the path** must be integers from 1 to 2147483647, written as
   plain decimal digits without a sign or leading zeros. Anything else, for
   example `abc`, `1e3` or `007`, gets `400 VALIDATION_ERROR`.
+- **Lengths** count UTF-16 code units (JavaScript `String.length`), as the
+  forms do: an emoji usually counts as two characters.
 
-_Tasks, search and filters are coming with F3–F4._
+A task in a response:
+
+```json
+{
+  "id": 42,
+  "listId": 7,
+  "title": "Prepare report",
+  "description": "",
+  "status": "IN_PROGRESS",
+  "priority": "HIGH",
+  "dueDate": "2026-11-20",
+  "createdAt": "2026-11-15T10:00:00.000Z",
+  "updatedAt": "2026-11-18T08:30:00.000Z"
+}
+```
+
+- **Fields.** `title` is trimmed and must then be 1–200 characters.
+  `description` is up to 5000 characters, stored as is, `""` by default.
+  `status` is `TODO` (default), `IN_PROGRESS` or `DONE`; `priority` is
+  `LOW`, `MEDIUM` (default) or `HIGH`.
+- **Due date.** `dueDate` is a real calendar date in `YYYY-MM-DD` format,
+  or `null` for no date: `2026-02-30` and `1/12/2026` get `400`.
+- **`null`.** In `PATCH`, `dueDate: null` clears the due date. `null` in
+  `title`, `description`, `status` or `priority` gets `400`, in `POST`
+  too.
+- **Moving tasks** between lists is not supported: `listId` in a `PATCH`
+  body is an extra field and gets `400`.
+- **Task order:** tasks not `DONE` first; then by due date, earliest
+  first, tasks without a date last; then by priority, `HIGH` to `LOW`;
+  then by creation time.
+
+_Search and filters (query parameters of the task endpoints, the "All
+tasks" view) are coming with F4._
 
 ## WebSocket notifications
 
@@ -355,15 +419,33 @@ rules and the check interval._
 ## Deleting a list
 
 Deleting a list **deletes all of its tasks** too (cascade delete). The app
-asks for confirmation first: list menu (⋮) → **Delete** → confirm. There
-is no undo. Tasks come with F3; from then on the confirmation also says
-how many tasks will be deleted.
+asks for confirmation first: list menu (⋮) → **Delete** → confirm. The
+confirmation says how many tasks will be deleted, for example
+`Delete "Work" and its 6 tasks?`. There is no undo.
 
 Through the API: `DELETE /api/lists/:id` answers `204`.
 
 ## Sample data
 
-_Coming in F3._
+To try the app without typing tasks by hand, sign in with an account that
+has no lists yet and click **Create sample data** on the home page. Through
+the API: `POST /api/sample-data`, which answers `201` with the created
+lists.
+
+You get two lists, **Work** (6 tasks) and **Personal** (4 tasks), with
+different statuses and priorities. Due dates are counted from today, so
+the filters and notifications have something to show right away:
+
+- 2 overdue tasks (not done);
+- 1 task due today;
+- 2 tasks due in the next three days;
+- 2 tasks due later this week;
+- the rest due later or without a due date; one of them is done.
+
+Sample data can be added only while the account has no lists: otherwise,
+and for a second request while the first one is still running, the answer
+is `409 CONFLICT`. To create it again, delete all lists or sign in with
+the other provider, which is a separate account.
 
 ## Time zone
 

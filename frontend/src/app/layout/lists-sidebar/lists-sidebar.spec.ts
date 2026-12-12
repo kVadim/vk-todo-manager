@@ -7,7 +7,7 @@ import { of } from 'rxjs';
 import { ListsStore } from '../../core/lists.store';
 import { ListsSidebar } from './lists-sidebar';
 
-const WORK: TaskList = { id: 1, name: 'Work' };
+const WORK: TaskList = { id: 1, name: 'Work', taskCount: 0, openTaskCount: 0 };
 
 // Боковая панель списков (spec 9.2, 9.3): переход на созданный список и
 // удаление только после подтверждения.
@@ -80,6 +80,23 @@ describe('ListsSidebar', () => {
     await setup().confirmDelete(WORK);
 
     expect(store.remove).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [0, 'Delete "Work"?'],
+    [1, 'Delete "Work" and its 1 task?'],
+    [12, 'Delete "Work" and its 12 tasks?'],
+  ])('asks with %i tasks: %s', async (taskCount, title) => {
+    closeDialogWith(false);
+
+    await setup().confirmDelete({ ...WORK, taskCount });
+
+    expect(dialog.open).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({
+        data: expect.objectContaining({ title }),
+      }),
+    );
   });
 
   it('swallows a failed remove', async () => {

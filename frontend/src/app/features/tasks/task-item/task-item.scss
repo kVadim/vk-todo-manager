@@ -1,0 +1,83 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: block;
+}
+
+// Строка: текст слева, статус и кнопки справа. Перестройка в карточку на
+// узком экране — F6.
+.task-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+
+  &:hover {
+    background: color-mix(in srgb, var(--mat-sys-on-surface) 4%, transparent);
+  }
+}
+
+.task-item__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.task-item__title {
+  font: var(--mat-sys-body-large);
+  overflow-wrap: anywhere;
+}
+
+.task-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.task-item__due {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// Просроченный срок — цветом ошибки и иконкой (spec 9.3).
+.task-item__due--overdue {
+  color: var(--mat-sys-error);
+}
+
+// Размер шрифта иконки равен её размеру в px.
+.task-item__due-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+// Компактный выбор статуса прямо в строке.
+.task-item__status {
+  width: 160px;
+
+  @include mat.form-field-overrides(
+    (
+      container-height: 40px,
+      container-vertical-padding: 8px,
+    )
+  );
+}
+
+.task-item__actions {
+  display: flex;
+}
+
+// Выполненная задача приглушена (spec 9.3).
+.task-item--done {
+  .task-item__title {
+    color: var(--mat-sys-on-surface-variant);
+    text-decoration: line-through;
+  }
+}

@@ -44,14 +44,55 @@ export interface AuthUser {
 
 // --- Списки (spec 5, 7.3) ---------------------------------------------------
 
-// Список в ответах API. Счётчики taskCount и openTaskCount добавятся в F3
-// вместе с задачами.
+// Список в ответах API (spec 7.3).
 export interface TaskList {
   id: number;
   name: string;
+  // Все задачи списка: нужно для подтверждения удаления.
+  taskCount: number;
+  // Задачи не в статусе DONE: счётчик в боковой панели.
+  openTaskCount: number;
 }
 
 // Тело POST /api/lists и PATCH /api/lists/:id.
 export interface ListNameRequest {
   name: string;
+}
+
+// --- Задачи (spec 5, 7.3) ---------------------------------------------------
+
+export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE';
+export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH';
+
+// Задача в ответах API. Даты создания и изменения — ISO-строки.
+export interface Task {
+  id: number;
+  listId: number;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  // YYYY-MM-DD или null, если срока нет.
+  dueDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Тело POST /api/lists/:listId/tasks.
+export interface CreateTaskRequest {
+  title: string;
+  description?: string;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  dueDate?: string | null;
+}
+
+// Тело PATCH /api/tasks/:id: любое подмножество полей. null допустим только
+// в dueDate — он очищает срок.
+export interface UpdateTaskRequest {
+  title?: string;
+  description?: string;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  dueDate?: string | null;
 }

@@ -4,3 +4,10 @@
   width: 100%;
   margin-top: 0.5rem;
 }
+
+// Ошибка сервера, у которой нет поля в форме.
+.list-dialog__error {
+  margin: 0;
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-medium);
+}

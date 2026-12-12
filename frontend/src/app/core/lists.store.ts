@@ -2,8 +2,10 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal, type Signal } from '@angular/core';
 import type { ListNameRequest, TaskList } from '@vk-todo/shared';
 import { firstValueFrom } from 'rxjs';
+import { inlineValidationErrors } from './http-context';
 
 const LISTS_URL = '/api/lists';
+const SAMPLE_DATA_URL = '/api/sample-data';
 
 // Единственный источник списков (архитектура 3.2): их читают боковая
 // панель, главная страница и страница списка. Состояние меняется только
@@ -52,12 +54,51 @@ export class ListsStore {
     }
   }
 
+  // Тихая перезагрузка после изменения задач: обновляет счётчики без
+  // полосы загрузки в боковой панели. Ошибку покажет interceptor, списки
+  // останутся прежними.
+  async refresh(): Promise<void> {
+    const generation = this.generation;
+
+    try {
+      const lists = await firstValueFrom(this.http.get<TaskList[]>(LISTS_URL));
+      if (generation === this.generation) {
+        this.listsState.set(lists);
+        this.loadedState.set(true);
+      }
+    } catch {
+      // Toast уже показан interceptor'ом.
+    }
+  }
+
+  // Тестовые данные (spec 7.3): ответ — все списки пользователя со
+  // счётчиками. 409, если списки уже есть: toast покажет interceptor, а
+  // списки перечитываются, чтобы показать актуальные.
+  async createSampleData(): Promise<void> {
+    const generation = this.generation;
+
+    try {
+      const lists = await firstValueFrom(
+        this.http.post<TaskList[]>(SAMPLE_DATA_URL, null),
+      );
+      if (generation === this.generation) {
+        this.listsState.set(lists);
+        this.loadedState.set(true);
+      }
+    } catch {
+      await this.refresh();
+    }
+  }
+
   // Новый список — в конец: порядок как у сервера, по времени создания.
+  // create и rename вызывает диалог списка: ошибки 400 он показывает у поля.
   async create(name: string): Promise<TaskList> {
     const generation = this.generation;
     const body: ListNameRequest = { name };
     const list = await firstValueFrom(
-      this.http.post<TaskList>(LISTS_URL, body),
+      this.http.post<TaskList>(LISTS_URL, body, {
+        context: inlineValidationErrors(),
+      }),
     );
     this.updateLists(generation, (lists) => [...lists, list]);
 
@@ -68,7 +109,9 @@ export class ListsStore {
     const generation = this.generation;
     const body: ListNameRequest = { name };
     const list = await firstValueFrom(
-      this.http.patch<TaskList>(`${LISTS_URL}/${id}`, body),
+      this.http.patch<TaskList>(`${LISTS_URL}/${id}`, body, {
+        context: inlineValidationErrors(),
+      }),
     );
     this.updateLists(generation, (lists) =>
       lists.map((item) => (item.id === id ? list : item)),

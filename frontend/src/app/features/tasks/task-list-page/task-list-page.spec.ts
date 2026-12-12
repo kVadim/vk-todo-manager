@@ -1,28 +1,57 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
-import type { TaskList } from '@vk-todo/shared';
+import type { Task, TaskList } from '@vk-todo/shared';
+import { of } from 'rxjs';
 import { ListsStore } from '../../../core/lists.store';
+import { TasksApi } from '../tasks-api';
 import { TaskListPage } from './task-list-page';
 
-const WORK: TaskList = { id: 1, name: 'Work' };
+const WORK: TaskList = { id: 1, name: 'Work', taskCount: 0, openTaskCount: 0 };
+const TASK = {
+  id: 7,
+  listId: 1,
+  title: 'Pay rent',
+  status: 'TODO',
+} as Task;
+const TASKS_URL = '/api/lists/1/tasks';
 
-// Страница списка (spec 9.1): неизвестный список — toast и переход на /,
-// удалённый открытый список — переход без toast, до загрузки — ничего.
+// Страница списка (spec 9.1, 9.3): неизвестный список — toast и переход на /,
+// удалённый открытый список — переход без toast, до загрузки — ничего;
+// задачи грузятся только для списка из store, после изменений страница
+// перезагружает задачи и счётчики.
 describe('TaskListPage', () => {
   const store = {
     lists: signal<TaskList[]>([]),
     loaded: signal(false),
+    refresh: vi.fn<ListsStore['refresh']>(),
   };
+  const api = {
+    tasksUrl: vi.fn<TasksApi['tasksUrl']>(),
+    update: vi.fn<TasksApi['update']>(),
+    remove: vi.fn<TasksApi['remove']>(),
+  };
+  const dialog = { open: vi.fn() };
   const router = { navigateByUrl: vi.fn<Router['navigateByUrl']>() };
   const snackBar = { open: vi.fn<MatSnackBar['open']>() };
+  let http: HttpTestingController;
 
   function setup(listId: string): ComponentFixture<TaskListPage> {
     TestBed.configureTestingModule({
       imports: [TaskListPage],
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: ListsStore, useValue: store },
+        { provide: TasksApi, useValue: api },
+        { provide: MatDialog, useValue: dialog },
         { provide: Router, useValue: router },
         { provide: MatSnackBar, useValue: snackBar },
       ],
@@ -30,6 +59,7 @@ describe('TaskListPage', () => {
     TestBed.overrideComponent(TaskListPage, {
       set: { template: '', imports: [] },
     });
+    http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(TaskListPage);
     fixture.componentRef.setInput('listId', listId);
     TestBed.tick();
@@ -37,13 +67,36 @@ describe('TaskListPage', () => {
     return fixture;
   }
 
+  async function setupWithTasks(tasks: Task[] = [TASK]): Promise<TaskListPage> {
+    store.lists.set([WORK]);
+    store.loaded.set(true);
+    const fixture = setup('1');
+    http.expectOne(TASKS_URL).flush(tasks);
+    await fixture.whenStable();
+
+    return fixture.componentInstance;
+  }
+
+  function closeDialogWith(value: unknown): void {
+    dialog.open.mockReturnValue({ afterClosed: () => of(value) });
+  }
+
   beforeEach(() => {
     store.lists.set([]);
     store.loaded.set(false);
+    store.refresh.mockReset();
+    store.refresh.mockResolvedValue();
+    api.tasksUrl.mockReset();
+    api.tasksUrl.mockImplementation((id) => `/api/lists/${id}/tasks`);
+    api.update.mockReset();
+    api.remove.mockReset();
+    dialog.open.mockReset();
     router.navigateByUrl.mockReset();
     router.navigateByUrl.mockResolvedValue(true);
     snackBar.open.mockReset();
   });
+
+  afterEach(() => http.verify());
 
   it('does nothing before the lists are loaded', () => {
     setup('1');
@@ -52,11 +105,8 @@ describe('TaskListPage', () => {
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
-  it('finds the list by the route id without leaving the page', () => {
-    store.lists.set([WORK]);
-    store.loaded.set(true);
-
-    const page = setup('1').componentInstance;
+  it('finds the list by the route id without leaving the page', async () => {
+    const page = await setupWithTasks();
 
     expect(page.list()).toEqual(WORK);
     expect(router.navigateByUrl).not.toHaveBeenCalled();
@@ -67,6 +117,7 @@ describe('TaskListPage', () => {
     store.loaded.set(true);
 
     setup('99');
+    http.expectNone(() => true);
 
     expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(
       'List not found',
@@ -76,15 +127,145 @@ describe('TaskListPage', () => {
     expect(router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/');
   });
 
-  it('goes to / without a toast when the shown list is deleted', () => {
-    store.lists.set([WORK]);
-    store.loaded.set(true);
-    setup('1');
+  // Как ParseIdPipe на сервере: другие записи id — несуществующий список,
+  // а не список 1; адрес запроса задач из такого id не строится.
+  it.each(['01', '0x1', '1e0', ' 1', '1.0', '../sample-data'])(
+    'treats the route id "%s" as a missing list without requests',
+    (listId) => {
+      store.lists.set([WORK]);
+      store.loaded.set(true);
+
+      setup(listId);
+      http.expectNone(() => true);
+
+      expect(api.tasksUrl).not.toHaveBeenCalled();
+      expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(
+        'List not found',
+        'Close',
+        { duration: 5000 },
+      );
+      expect(router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/');
+    },
+  );
+
+  it('goes to / without a toast when the shown list is deleted', async () => {
+    await setupWithTasks();
 
     store.lists.set([]);
     TestBed.tick();
 
     expect(snackBar.open).not.toHaveBeenCalled();
     expect(router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/');
+  });
+
+  it('loads the tasks of the list from the store', async () => {
+    const page = await setupWithTasks();
+
+    expect(page.tasks.value()).toEqual([TASK]);
+  });
+
+  it('does not request tasks until the list is in the store', () => {
+    setup('1');
+
+    http.expectNone(TASKS_URL);
+  });
+
+  it('refreshes the lists when the tasks request returns 404', async () => {
+    store.lists.set([WORK]);
+    store.loaded.set(true);
+    const fixture = setup('1');
+
+    http.expectOne(TASKS_URL).flush(null, { status: 404, statusText: 'x' });
+    await fixture.whenStable();
+    TestBed.tick();
+
+    expect(store.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('reloads tasks and lists after a task is created', async () => {
+    const page = await setupWithTasks();
+    closeDialogWith(TASK);
+
+    await page.createTask();
+    TestBed.tick();
+
+    http.expectOne(TASKS_URL).flush([TASK, { ...TASK, id: 8 }]);
+    expect(store.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('reloads nothing when the task dialog is dismissed', async () => {
+    const page = await setupWithTasks();
+    closeDialogWith(undefined);
+
+    await page.editTask(TASK);
+    TestBed.tick();
+
+    http.expectNone(TASKS_URL);
+    expect(store.refresh).not.toHaveBeenCalled();
+  });
+
+  it('sends the new status and reloads', async () => {
+    const page = await setupWithTasks();
+    api.update.mockResolvedValue(TASK);
+
+    await page.changeStatus(TASK, 'DONE');
+    TestBed.tick();
+
+    expect(api.update).toHaveBeenCalledExactlyOnceWith(7, { status: 'DONE' });
+    http.expectOne(TASKS_URL).flush([TASK]);
+    expect(store.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('reloads even when the status update fails', async () => {
+    const page = await setupWithTasks();
+    api.update.mockRejectedValue(new Error('failed'));
+
+    await page.changeStatus(TASK, 'DONE');
+    TestBed.tick();
+
+    http.expectOne(TASKS_URL).flush([TASK]);
+    expect(store.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('deletes a task after the user confirms and reloads', async () => {
+    const page = await setupWithTasks();
+    closeDialogWith(true);
+    api.remove.mockResolvedValue();
+
+    await page.deleteTask(TASK);
+    TestBed.tick();
+
+    expect(dialog.open).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({
+        data: expect.objectContaining({ title: 'Delete "Pay rent"?' }),
+      }),
+    );
+    expect(api.remove).toHaveBeenCalledExactlyOnceWith(7);
+    http.expectOne(TASKS_URL).flush([]);
+    expect(store.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the task when the user cancels the confirmation', async () => {
+    const page = await setupWithTasks();
+    closeDialogWith(false);
+
+    await page.deleteTask(TASK);
+    TestBed.tick();
+
+    expect(api.remove).not.toHaveBeenCalled();
+    http.expectNone(TASKS_URL);
+  });
+
+  it('reloads after a failed delete', async () => {
+    const page = await setupWithTasks();
+    closeDialogWith(true);
+    api.remove.mockRejectedValue(new Error('failed'));
+
+    await page.deleteTask(TASK);
+    TestBed.tick();
+
+    http.expectOne(TASKS_URL).flush([TASK]);
+    expect(store.refresh).toHaveBeenCalledOnce();
   });
 });

@@ -14,11 +14,31 @@ export class ValidationException extends BadRequestException {
   }
 }
 
+// Наши DTO плоские; 10 уровней — с большим запасом.
+export const MAX_BODY_DEPTH = 10;
+
 // Глобальный pipe запускается раньше pipe параметра и с transform: true
 // превращает параметр пути типа number в число через +value. Тогда
 // ParseIdPipe видел бы уже 1000 вместо «1e3» и 16 вместо «0x10». Параметры
 // пути оставляем строками: их форму проверяет ParseIdPipe.
 class ApiValidationPipe extends ValidationPipe {
+  // class-transformer обходит тело рекурсивно, и JSON вроде
+  // {"title":[[[[…]]]]} переполнял стек — 500. Глубину проверяем заранее,
+  // без рекурсии; ответ как у битого JSON: 400 без details (spec 7.2).
+  override async transform(
+    value: unknown,
+    metadata: ArgumentMetadata,
+  ): Promise<unknown> {
+    if (
+      (metadata.type === 'body' || metadata.type === 'query') &&
+      isDeeperThan(value, MAX_BODY_DEPTH)
+    ) {
+      throw new BadRequestException('Request is nested too deeply');
+    }
+
+    return super.transform(value, metadata);
+  }
+
   protected override transformPrimitive(
     value: unknown,
     metadata: ArgumentMetadata,
@@ -38,6 +58,29 @@ export function createValidationPipe(): ValidationPipe {
     transform: true,
     exceptionFactory: (errors) => new ValidationException(toDetails(errors)),
   });
+}
+
+// Есть ли в значении объект или массив глубже maxDepth уровней. Сам
+// корневой объект — первый уровень. Обход стеком, а не рекурсией.
+export function isDeeperThan(value: unknown, maxDepth: number): boolean {
+  const stack: Array<{ node: unknown; depth: number }> = [
+    { node: value, depth: 1 },
+  ];
+
+  for (let item = stack.pop(); item; item = stack.pop()) {
+    if (typeof item.node !== 'object' || item.node === null) {
+      continue;
+    }
+    if (item.depth > maxDepth) {
+      return true;
+    }
+
+    for (const child of Object.values(item.node)) {
+      stack.push({ node: child, depth: item.depth + 1 });
+    }
+  }
+
+  return false;
 }
 
 // Разворачивает дерево ошибок class-validator в плоский список

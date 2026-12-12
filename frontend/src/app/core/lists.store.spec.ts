@@ -5,10 +5,11 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { TaskList } from '@vk-todo/shared';
+import { INLINE_VALIDATION_ERRORS } from './http-context';
 import { ListsStore } from './lists.store';
 
-const WORK: TaskList = { id: 1, name: 'Work' };
-const HOME: TaskList = { id: 2, name: 'Home' };
+const WORK: TaskList = { id: 1, name: 'Work', taskCount: 0, openTaskCount: 0 };
+const HOME: TaskList = { id: 2, name: 'Home', taskCount: 0, openTaskCount: 0 };
 const SERVER_ERROR = { status: 500, statusText: 'Server Error' };
 
 // Хранилище списков (F2, 4): состояние меняется только после ответа
@@ -63,6 +64,7 @@ describe('ListsStore', () => {
 
     const request = http.expectOne('/api/lists');
     expect(request.request.body).toEqual({ name: 'Home' });
+    expect(request.request.context.get(INLINE_VALIDATION_ERRORS)).toBe(true);
     request.flush(HOME);
 
     await expect(done).resolves.toEqual(HOME);
@@ -81,7 +83,12 @@ describe('ListsStore', () => {
 
   it('replaces the renamed list after the server answers', async () => {
     await loadWith([WORK, HOME]);
-    const renamed: TaskList = { id: 1, name: 'Job' };
+    const renamed: TaskList = {
+      id: 1,
+      name: 'Job',
+      taskCount: 0,
+      openTaskCount: 0,
+    };
 
     const done = store.rename(1, 'Job');
     expect(store.lists()).toEqual([WORK, HOME]);
@@ -89,6 +96,7 @@ describe('ListsStore', () => {
     const request = http.expectOne('/api/lists/1');
     expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual({ name: 'Job' });
+    expect(request.request.context.get(INLINE_VALIDATION_ERRORS)).toBe(true);
     request.flush(renamed);
     await done;
 
@@ -154,5 +162,72 @@ describe('ListsStore', () => {
     await late;
 
     expect(store.lists()).toEqual([]);
+  });
+
+  it('refreshes the lists without the loading flag', async () => {
+    await loadWith([WORK]);
+    const counted: TaskList[] = [{ ...WORK, taskCount: 2, openTaskCount: 1 }];
+
+    const done = store.refresh();
+    expect(store.loading()).toBe(false);
+    http.expectOne('/api/lists').flush(counted);
+    await done;
+
+    expect(store.lists()).toEqual(counted);
+  });
+
+  it('keeps the lists when refresh fails', async () => {
+    await loadWith([WORK]);
+
+    const done = store.refresh();
+    http.expectOne('/api/lists').flush(null, SERVER_ERROR);
+    await done;
+
+    expect(store.lists()).toEqual([WORK]);
+    expect(store.error()).toBe(false);
+  });
+
+  it('ignores a refresh response that arrives after reset', async () => {
+    await loadWith([WORK]);
+    const late = store.refresh();
+
+    store.reset();
+    http.expectOne('/api/lists').flush([HOME]);
+    await late;
+
+    expect(store.lists()).toEqual([]);
+    expect(store.loaded()).toBe(false);
+  });
+
+  it('takes the lists from the sample data response', async () => {
+    const done = store.createSampleData();
+
+    const request = http.expectOne('/api/sample-data');
+    expect(request.request.method).toBe('POST');
+    request.flush([WORK, HOME]);
+    await done;
+
+    expect(store.lists()).toEqual([WORK, HOME]);
+    expect(store.loaded()).toBe(true);
+  });
+
+  it('ignores a sample data response that arrives after reset', async () => {
+    const late = store.createSampleData();
+
+    store.reset();
+    http.expectOne('/api/sample-data').flush([WORK, HOME]);
+    await late;
+
+    expect(store.lists()).toEqual([]);
+    expect(store.loaded()).toBe(false);
+  });
+
+  it('refreshes the lists when creating sample data fails', async () => {
+    const done = store.createSampleData();
+    http.expectOne('/api/sample-data').flush(null, SERVER_ERROR);
+    await vi.waitFor(() => http.expectOne('/api/lists').flush([WORK]));
+    await done;
+
+    expect(store.lists()).toEqual([WORK]);
   });
 });
