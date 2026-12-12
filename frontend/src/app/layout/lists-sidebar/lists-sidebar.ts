@@ -15,8 +15,8 @@ import { ListsStore } from '../../core/lists.store';
 import { openConfirmDialog } from '../../shared/ui/confirm-dialog/confirm-dialog';
 import { openListDialog } from '../list-dialog/list-dialog';
 
-// Боковая панель со списками (spec 9.2): ссылки на списки, New list и
-// меню Rename / Delete у каждого. Пока идёт загрузка — полоса прогресса,
+// Боковая панель со списками (spec 9.2): «All tasks», ссылки на списки,
+// New list и меню Rename / Delete у каждого. Пока идёт загрузка — полоса прогресса,
 // при ошибке — кнопка Retry (spec 9.6).
 @Component({
   imports: [

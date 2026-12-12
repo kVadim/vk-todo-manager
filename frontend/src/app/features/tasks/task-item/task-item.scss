@@ -51,7 +51,18 @@
   color: var(--mat-sys-error);
 }
 
+.task-item__list {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
 // Размер шрифта иконки равен её размеру в px.
+.task-item__list-icon,
 .task-item__due-icon {
   width: 18px;
   height: 18px;

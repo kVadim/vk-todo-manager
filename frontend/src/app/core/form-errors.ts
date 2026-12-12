@@ -17,8 +17,8 @@ export function validationDetails(error: unknown): ApiErrorDetail[] | null {
 
 // Ставит ошибки сервера у полей формы (spec 9.3): ошибка `server` уйдёт
 // сама, как только пользователь изменит поле (валидаторы перезапишут
-// errors). Возвращает текст для ошибок, у которых нет поля в форме, — его
-// диалог показывает над кнопками.
+// errors). Возвращает текст для ошибок, у которых нет поля в форме или
+// поле отключено (не показано), — его диалог показывает над кнопками.
 export function applyServerErrors(
   form: FormGroup,
   error: unknown,
@@ -31,7 +31,7 @@ export function applyServerErrors(
   const unmatched: string[] = [];
   for (const { field, message } of details) {
     const control = form.get(field);
-    if (control) {
+    if (control?.enabled) {
       control.setErrors({ ...control.errors, server: message });
       control.markAsTouched();
     } else {

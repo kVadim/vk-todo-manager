@@ -27,6 +27,14 @@
           {{ dueLabel }}
         </span>
       }
+
+      @if (listName(); as listName) {
+        <span class="task-item__list">
+          <mat-icon class="task-item__list-icon">folder</mat-icon>
+          <span class="cdk-visually-hidden">List:</span>
+          {{ listName }}
+        </span>
+      }
     </div>
   </div>
 

@@ -14,8 +14,9 @@ import { firstValueFrom } from 'rxjs';
 export class TasksApi {
   private readonly http = inject(HttpClient);
 
-  tasksUrl(listId: number): string {
-    return `/api/lists/${listId}/tasks`;
+  // Без listId — задачи всех списков («All tasks», spec 7.3).
+  tasksUrl(listId?: number): string {
+    return listId === undefined ? '/api/tasks' : `/api/lists/${listId}/tasks`;
   }
 
   // context — например, inlineValidationErrors() из диалога, который сам

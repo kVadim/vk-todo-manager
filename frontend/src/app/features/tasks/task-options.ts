@@ -1,4 +1,4 @@
-import type { TaskPriority, TaskStatus } from '@vk-todo/shared';
+import type { DueFilter, TaskPriority, TaskStatus } from '@vk-todo/shared';
 
 export interface TaskOption<T> {
   value: T;
@@ -24,3 +24,11 @@ export const PRIORITY_LABELS: Record<TaskPriority, string> = {
   MEDIUM: 'Medium',
   HIGH: 'High',
 };
+
+// Категории срока для фильтра (spec 9.4). «All» — отдельный пункт панели
+// фильтров, как и у статуса и приоритета.
+export const DUE_OPTIONS = [
+  { value: 'overdue', label: 'Overdue' },
+  { value: 'today', label: 'Today' },
+  { value: 'week', label: 'Next 7 days' },
+] as const satisfies readonly TaskOption<Exclude<DueFilter, 'all'>>[];

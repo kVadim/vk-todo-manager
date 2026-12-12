@@ -7,6 +7,17 @@
 }
 
 <div class="lists-sidebar">
+  <!-- Пункт «All tasks» — над списками (spec 9.2). -->
+  <a
+    class="lists-sidebar__link"
+    routerLink="/tasks"
+    routerLinkActive="lists-sidebar__link--active"
+    ariaCurrentWhenActive="page"
+  >
+    <mat-icon class="lists-sidebar__icon">inbox</mat-icon>
+    <span class="lists-sidebar__name">All tasks</span>
+  </a>
+
   <div class="lists-sidebar__header">
     <h2 class="lists-sidebar__heading">Lists</h2>
     <button matButton (click)="create()">

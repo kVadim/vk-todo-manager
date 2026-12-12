@@ -1,0 +1,61 @@
+<div class="task-filters" role="search">
+  <mat-form-field class="task-filters__search" subscriptSizing="dynamic">
+    <mat-label>Search</mat-label>
+    <mat-icon matPrefix>search</mat-icon>
+    <input
+      #search
+      matInput
+      type="search"
+      autocomplete="off"
+      [attr.maxlength]="searchMaxLength"
+      [value]="searchText()"
+      (input)="onSearchInput(search.value)"
+    />
+  </mat-form-field>
+
+  <mat-form-field class="task-filters__select" subscriptSizing="dynamic">
+    <mat-label>Status</mat-label>
+    <mat-select
+      [value]="query().status ?? all"
+      (selectionChange)="changeStatus($event.value)"
+    >
+      <mat-option [value]="all">All</mat-option>
+      @for (option of statusOptions; track option.value) {
+        <mat-option [value]="option.value">{{ option.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field class="task-filters__select" subscriptSizing="dynamic">
+    <mat-label>Priority</mat-label>
+    <mat-select
+      [value]="query().priority ?? all"
+      (selectionChange)="changePriority($event.value)"
+    >
+      <mat-option [value]="all">All</mat-option>
+      @for (option of priorityOptions; track option.value) {
+        <mat-option [value]="option.value">{{ option.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field class="task-filters__select" subscriptSizing="dynamic">
+    <mat-label>Due</mat-label>
+    <mat-select
+      [value]="query().due ?? all"
+      (selectionChange)="changeDue($event.value)"
+    >
+      <mat-option [value]="all">All</mat-option>
+      @for (option of dueOptions; track option.value) {
+        <mat-option [value]="option.value">{{ option.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  @if (hasFilters()) {
+    <button matButton (click)="reset()">
+      <mat-icon>filter_alt_off</mat-icon>
+      Reset filters
+    </button>
+  }
+</div>

@@ -96,3 +96,16 @@ export interface UpdateTaskRequest {
   priority?: TaskPriority;
   dueDate?: string | null;
 }
+
+// Категория срока для фильтра due (spec 7.4). week — семь дней, считая
+// сегодняшний; all — без условия.
+export type DueFilter = 'overdue' | 'today' | 'week' | 'all';
+
+// Параметры GET /api/lists/:listId/tasks и GET /api/tasks (spec 7.4).
+// Применяются одновременно, через «И».
+export interface TaskQuery {
+  search?: string;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  due?: DueFilter;
+}

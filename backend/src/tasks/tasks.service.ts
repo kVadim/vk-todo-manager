@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { TaskQuery } from '@vk-todo/shared';
+import { Clock } from '../clock/clock.js';
 import { FOREIGN_KEY_FAILED, orNotFound } from '../common/not-found.js';
 import type { Task } from '../generated/prisma/client.js';
 import {
@@ -9,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateTaskDto } from './dto/create-task.dto.js';
 import type { UpdateTaskDto } from './dto/update-task.dto.js';
 import { toSearchText } from './search-text.js';
+import { searchMatcher, taskWhere } from './task-filter.js';
 import { compareTasks } from './task-order.js';
 
 const NOT_FOUND_MESSAGE = 'Task not found';
@@ -21,17 +24,41 @@ export class TasksService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly lists: ListsService,
+    private readonly clock: Clock,
   ) {}
 
-  // Задачи списка в порядке spec 7.4. Сначала проверка, что список свой:
-  // иначе 404, а не пустой массив. Фильтры и поиск добавит F4.
-  async findInList(userId: number, listId: number): Promise<Task[]> {
+  // Задачи списка. Сначала проверка, что список свой: иначе 404, а не
+  // пустой массив.
+  async findInList(
+    userId: number,
+    listId: number,
+    query: TaskQuery,
+  ): Promise<Task[]> {
     await this.lists.findOwned(userId, listId);
-    const tasks = await this.prisma.task.findMany({
-      where: { userId, listId },
-    });
 
-    return tasks.sort(compareTasks);
+    return this.find(userId, query, listId);
+  }
+
+  // Задачи всех списков пользователя, вид «All tasks».
+  async findAll(userId: number, query: TaskQuery): Promise<Task[]> {
+    return this.find(userId, query);
+  }
+
+  // Общий поиск для обоих запросов (spec 7.4): статус, приоритет и срок —
+  // в базе, подстрока и порядок — в коде. Порядок (compareTasks) — потому
+  // что строки статуса и приоритета по алфавиту сортируются неверно.
+  // Пагинации нет, задачи одного пользователя.
+  private async find(
+    userId: number,
+    query: TaskQuery,
+    listId?: number,
+  ): Promise<Task[]> {
+    const tasks = await this.prisma.task.findMany({
+      where: taskWhere(userId, query, this.clock.today(), listId),
+    });
+    const matches = searchMatcher(query.search);
+
+    return tasks.filter((task) => matches(task.searchText)).sort(compareTasks);
   }
 
   // userId задачи — владелец проверенного списка (spec 5), не из запроса.

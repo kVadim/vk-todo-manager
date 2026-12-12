@@ -30,7 +30,7 @@
 | `TestLoginModule` | `POST /api/auth/test-login`. Подключается в `AppModule` через `ConditionalModule.registerWhen()`, только если `AUTH_TEST_LOGIN=true` и `NODE_ENV` не `production`: иначе маршрута нет вовсе |
 | `UsersModule` | `UsersService`: upsert по (`provider`, `providerUserId`), поиск по id, сохранение настроек уведомлений |
 | `ListsModule` | CRUD списков (7.3). Счётчики `taskCount` и `openTaskCount` — одним `task.groupBy` по (`listId`, `status`) для всех списков пользователя: у `_count` нельзя два счётчика одной связи. `findOwned(userId, listId)` — общий метод проверки владельца, при чужом списке 404 |
-| `TasksModule` | `/lists/:listId/tasks`, `/tasks` («All tasks», F4) и `/tasks/:id`. Оба списочных запроса идут через один метод поиска с необязательным `listId` (7.4). Сервис заполняет `searchText` (`toSearchText()`) при каждом сохранении, `userId` задачи берёт из проверенного списка и сортирует результат в коде (`compareTasks()`). В DTO `null` допустим только в `dueDate`: для остальных полей `@ValidateIf(isPresent)` вместо `@IsOptional()`; дата — `@IsCalendarDate()`. Фильтры F4 — DTO query-параметров (`search`, `status`, `priority`, `due`): без него неизвестные параметры молча игнорируются, а с ним глобальный pipe отвечает на них 400 |
+| `TasksModule` | `/lists/:listId/tasks`, `/tasks` («All tasks», F4) и `/tasks/:id`. Оба списочных запроса идут через один метод `find()` с необязательным `listId` (7.4): статус, приоритет и срок — условие Prisma (`taskWhere()`, всё через `AND`), подстрока — в коде (`searchMatcher()`): Prisma переводит `contains` в `LIKE` без экранирования `%` и `_`. Сервис заполняет `searchText` (`toSearchText()`) при каждом сохранении, `userId` задачи берёт из проверенного списка и сортирует результат в коде (`compareTasks()`). В DTO `null` допустим только в `dueDate`: для остальных полей `@ValidateIf(isPresent)` вместо `@IsOptional()`; дата — `@IsCalendarDate()`. Параметры — `TaskQueryDto` (`search`, `status`, `priority`, `due`): с ним глобальный pipe отвечает 400 на неверные, повторённые и неизвестные параметры |
 | `SampleDataModule` | `POST /api/sample-data` (7.3). Создаёт данные через `ListsService` и `TasksService`, чтобы не обходить `searchText` и проверки. Сроки — от `Clock.today()` через `addDays`. Если списки уже есть — 409 |
 | `NotificationsModule` | `NotificationsService` — расчёт набора уведомлений и `ack` (8.2). `NotificationsGateway` — соединения `/ws` (8.1, 8.3) |
 | `common/` | Exception filter и `exceptionFactory`, который превращает ошибки class-validator в `details[]` (7.2). `ParseIdPipe` — `id` из пути, целое 1…2147483647 в десятичной записи без знака и ведущих нулей, иначе 400 с `details` (7.1). Глобальный `ValidationPipe` параметры пути не приводит к числу (`ApiValidationPipe`), иначе `ParseIdPipe` видел бы 1000 вместо «1e3». `orNotFound()` — ошибку Prisma P2025 у `update` и `delete` с `where: { id, userId }` превращает в 404; `create` задачи передаёт ему P2003 (список удалили между проверкой и вставкой). `ApiValidationPipe` до преобразования проверяет глубину тела и query без рекурсии: больше 10 уровней — 400, иначе `class-transformer` переполнял стек. `@MaxTextLength()` — длина по `String.length`, как у `Validators.maxLength` на фронтенде (spec 5), вместо `@MaxLength()` |
@@ -104,13 +104,15 @@ layout/     ShellComponent — шапка, MatSidenav (side, < 768px — over),
             UserMenu — аватар, имя, меню с Logout; до F5 стоит прямо в шапке
               Shell
             AppHeader (F5) — ConnectionStatus, NotificationBell, UserMenu
-            ListsSidebar — свой список ссылок (не mat-nav-list: кнопка меню внутри
+            ListsSidebar — «All tasks» и свой список ссылок (не mat-nav-list: кнопка меню внутри
               ссылки недопустима), New list, меню Rename / Delete
             ListDialog (New list и Rename), openListDialog()
 features/   auth/LoginPage
             lists/HomePage — `/`: переход на первый список или пустое состояние
             tasks/TasksApi — create, update, remove; tasksUrl для httpResource
-            tasks/TaskListPage — `/lists/:listId` и `/tasks` («All tasks», F4),
+            tasks/task-query.ts — фильтры из адреса и обратно, параметры API
+            tasks/TaskListPage — `/lists/:listId` и `/tasks` («All tasks», F4;
+              режим — `data.mode` маршрута, query его не перекроет),
               задачи через httpResource;
               TaskFilters; TaskItem (строка или карточка, в «All tasks» —
               с названием списка); TaskDialog (в «All tasks» — с выбором списка)
@@ -127,7 +129,7 @@ shared/ui/  EmptyState — четыре пустых состояния (9.6), �
 - **Маршруты.** Все экраны грузятся лениво (`loadComponent`): с F2 начальный бандл иначе превышал бюджет сборки (500 кБ).
 - **Списки.** `ListsStore` — единственный источник списков. Его читают боковая панель, `HomePage`, `TaskListPage`, а также `TaskItem` и `TaskDialog` в «All tasks», где название списка ищется по `listId`.
 - **URL API — только из числовых id.** `TaskListPage` и остальные экраны строят адреса запросов (`/api/lists/${id}/tasks` и т. п.) из числового `id` списка из `ListsStore` или проверенного параметра (`/^[1-9]\d*$/`), а не из сырого параметра маршрута: Angular декодирует `%2F`, и ссылка вида `/lists/..%2Fsample-data` увела бы запрос с cookie пользователя на другой путь API (замечание `security-reviewer` в F2).
-- **Задачи.** `TaskListPage` получает `listId` (его нет в «All tasks») и фильтры из маршрута и query-параметров и загружает задачи при каждом изменении. После создания, изменения или удаления задачи перезагружает задачи и `ListsStore`, чтобы обновились счётчики в боковой панели.
+- **Задачи.** `TaskListPage` получает `listId` (его нет в «All tasks») и фильтры из маршрута и query-параметров и загружает задачи при каждом изменении. Источник фильтров — адрес: `TaskFilters` сообщает новые фильтры, страница пишет их в query-параметры (`replaceUrl`), запрос строится из разобранных inputs. Пока грузится выдача по новым фильтрам, видна прежняя выдача того же списка (`visibleTasks`): `httpResource` при смене параметров сбрасывает значение. После создания, изменения или удаления задачи перезагружает задачи и `ListsStore`, чтобы обновились счётчики в боковой панели.
 - **Уведомления.** `NotificationsSocket` подключается, когда появился пользователь, и отключается при выходе. Колокольчик и панель читают сигнал `notifications`, `NotificationToasts` сравнивает новый набор с уже показанными id.
 - **Ошибки.** Запросы диалогов помечаются `INLINE_VALIDATION_ERRORS` (`core/http-context.ts`): на 400 с `details` interceptor не показывает toast, а диалог ставит ошибки у полей через `applyServerErrors()` (`core/form-errors.ts`). Тексты ошибок — `computed` от `control.events`: события приходят и при вводе, и при `setErrors` с ошибкой сервера (9.3, 9.6).
 

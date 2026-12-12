@@ -1,0 +1,17 @@
+// Строка с переносом: на узком экране поля уходят на следующую строку.
+// Карточки на узком экране — F6.
+.task-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+// Поиск занимает остаток строки.
+.task-filters__search {
+  flex: 1 1 240px;
+}
+
+.task-filters__select {
+  width: 160px;
+}

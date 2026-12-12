@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { Task } from '@vk-todo/shared';
 import { TaskItem } from './task-item';
 
@@ -16,14 +16,27 @@ const TASK: Task = {
 // подписи срока и приоритета.
 describe('TaskItem', () => {
   function setup(changes: Partial<Task> = {}): TaskItem {
-    TestBed.overrideComponent(TaskItem, {
-      set: { template: '', imports: [] },
-    });
+    return render(changes).componentInstance;
+  }
+
+  function render(
+    changes: Partial<Task> = {},
+    listName?: string,
+    withTemplate = false,
+  ): ComponentFixture<TaskItem> {
+    if (!withTemplate) {
+      TestBed.overrideComponent(TaskItem, {
+        set: { template: '', imports: [] },
+      });
+    }
     const fixture = TestBed.createComponent(TaskItem);
     fixture.componentRef.setInput('task', { ...TASK, ...changes });
     fixture.componentRef.setInput('today', '2026-12-12');
+    if (listName !== undefined) {
+      fixture.componentRef.setInput('listName', listName);
+    }
 
-    return fixture.componentInstance;
+    return fixture;
   }
 
   it('marks an open task with a past due date as overdue', () => {
@@ -54,5 +67,21 @@ describe('TaskItem', () => {
 
   it('has no due label without a due date', () => {
     expect(setup({ dueDate: null }).dueLabel()).toBeNull();
+  });
+
+  // Название списка есть только в шаблоне, поэтому здесь он настоящий.
+  it('shows the list name with a hidden label when it is set', () => {
+    const fixture = render({}, 'Work', true);
+    TestBed.tick();
+
+    expect(fixture.nativeElement.textContent).toContain('List:');
+    expect(fixture.nativeElement.textContent).toContain('Work');
+  });
+
+  it('shows no list name by default', () => {
+    const fixture = render({}, undefined, true);
+    TestBed.tick();
+
+    expect(fixture.nativeElement.textContent).not.toContain('List:');
   });
 });

@@ -10,8 +10,9 @@ due-soon tasks over WebSocket.
 - **Tests:** Vitest in both apps
 
 > **Status:** work in progress. The project skeleton (F0), sign-in with
-> Google and GitHub (F1), lists (F2) and tasks with sample data (F3) are in
-> place; sections marked _Coming in Fx_ are filled in as features land.
+> Google and GitHub (F1), lists (F2), tasks with sample data (F3) and search
+> with filters (F4) are in place; sections marked _Coming in Fx_ are filled
+> in as features land.
 
 ## Requirements
 
@@ -313,7 +314,19 @@ Covered so far (the list grows with each feature):
 - **Sample data:** two lists with due dates relative to a fixed "today".
   The answer is `409` for a repeated call, for a user who already has
   lists, and for the second of two simultaneous requests.
-- **Frontend:** the task form with its validation (required), the task
+- **Search and filters:** the boundaries of every `due` category with a
+  fixed "today", including a week across the end of a month and of a year;
+  case-insensitive search in Cyrillic, in titles and descriptions, with
+  `%` and `_` taken literally; filters combined with AND; `400` for
+  invalid, empty, repeated and unknown parameters; `GET /api/tasks` in
+  task order across lists.
+- **Access to another user's tasks in "All tasks" (required part):** user
+  B's `GET /api/tasks` contains none of user A's tasks, with or without
+  filters and with a search for A's task title.
+- **Frontend:** the search and filter panel (search 300 ms after the last
+  keystroke), filters read from and written to the page address, the
+  "No tasks match" state, the "All tasks" page and choosing a list in the
+  task dialog, the task form with its validation (required), the task
   row, the list page with its tasks, the auth service, the route guards,
   the HTTP error interceptor, the sign-in page, the user menu, routing into
   the app shell, the lists store, the list dialog with its validation, the
@@ -357,7 +370,8 @@ data (`POST`, `PUT`, `PATCH`, `DELETE`) with an `Origin` header other than
 | POST   | `/api/lists`                                             | Create a list from `{ name }`; `201` with the list                                                |
 | PATCH  | `/api/lists/:id`                                         | Rename a list with `{ name }`; `200` with the list                                                |
 | DELETE | `/api/lists/:id`                                         | Delete a list with its tasks; `204`, see "Deleting a list"                                        |
-| GET    | `/api/lists/:listId/tasks`                               | Tasks of a list, in the order below                                                               |
+| GET    | `/api/lists/:listId/tasks`                               | Tasks of a list, filtered (see "Search and filters") and in the order below                       |
+| GET    | `/api/tasks`                                             | Tasks of all lists of the user ("All tasks"), with the same filters and order                     |
 | POST   | `/api/lists/:listId/tasks`                               | Create a task from `{ title, description?, status?, priority?, dueDate? }`; `201` with the task   |
 | PATCH  | `/api/tasks/:id`                                         | Change any task fields; `200` with the task                                                       |
 | DELETE | `/api/tasks/:id`                                         | Delete a task; `204`                                                                              |
@@ -408,8 +422,35 @@ A task in a response:
   first, tasks without a date last; then by priority, `HIGH` to `LOW`;
   then by creation time.
 
-_Search and filters (query parameters of the task endpoints, the "All
-tasks" view) are coming with F4._
+### Search and filters
+
+`GET /api/lists/:listId/tasks` and `GET /api/tasks` take the same optional
+query parameters. When several are given, a task must match all of them.
+
+| Parameter  | Values                          | Meaning                                                                  |
+| ---------- | ------------------------------- | ------------------------------------------------------------------------ |
+| `search`   | up to 200 characters            | Substring of the title or description, case-insensitive, Cyrillic too    |
+| `status`   | `TODO`, `IN_PROGRESS`, `DONE`   | Tasks with this status                                                   |
+| `priority` | `LOW`, `MEDIUM`, `HIGH`         | Tasks with this priority                                                 |
+| `due`      | `overdue`, `today`, `week`, `all` | Due date category, see the next table and "Time zone" |
+
+| `due`             | Tasks                                                     |
+| ----------------- | --------------------------------------------------------- |
+| `overdue`         | Due before today and not `DONE`                           |
+| `today`           | Due today, any status                                     |
+| `week`            | Due from today to today + 6 days (seven days), any status |
+| `all` or omitted  | All tasks, including those without a due date             |
+
+- `search` is trimmed; an empty one is ignored. `%` and `_` are ordinary
+  characters.
+- An invalid value, an empty `status`, `priority` or `due`, a repeated
+  parameter and an unknown parameter get `400 VALIDATION_ERROR` with
+  `details`. An empty `search` is ignored.
+- Example: `GET /api/tasks?due=week&priority=HIGH&search=report`.
+
+In the app the filters live in the page address (`q`, `status`,
+`priority`, `due`), so a filtered view survives a page reload and can be
+bookmarked.
 
 ## WebSocket notifications
 

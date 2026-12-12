@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -25,13 +26,14 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import { ParseIdPipe } from '../common/parse-id.pipe.js';
 import type { User } from '../generated/prisma/client.js';
 import { CreateTaskDto } from './dto/create-task.dto.js';
+import { TaskQueryDto } from './dto/task-query.dto.js';
 import { TaskDto, toTask } from './dto/task.dto.js';
 import { UpdateTaskDto } from './dto/update-task.dto.js';
 import { TasksService } from './tasks.service.js';
 
 // Задачи текущего пользователя (spec 7.3): по списку — /lists/:listId/tasks,
-// по задаче — /tasks/:id. Маршруты закрыты глобальным JwtAuthGuard;
-// владелец берётся только из сессии.
+// всех списков — /tasks, по задаче — /tasks/:id. Маршруты закрыты
+// глобальным JwtAuthGuard; владелец берётся только из сессии.
 @ApiTags('tasks')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ description: 'No valid session' })
@@ -40,15 +42,35 @@ export class TasksController {
   constructor(private readonly tasks: TasksService) {}
 
   @Get('lists/:listId/tasks')
-  @ApiOperation({ summary: 'Tasks of a list, sorted as in spec 7.4' })
+  @ApiOperation({
+    summary: 'Tasks of a list, filtered and sorted as in spec 7.4',
+  })
   @ApiOkResponse({ type: TaskDto, isArray: true })
-  @ApiBadRequestResponse({ description: 'Invalid list id' })
+  @ApiBadRequestResponse({ description: 'Invalid list id or query' })
   @ApiNotFoundResponse({ description: 'No such list for this user' })
   async findInList(
     @CurrentUser() user: User,
     @Param('listId', ParseIdPipe) listId: number,
+    @Query() query: TaskQueryDto,
   ): Promise<Task[]> {
-    const tasks = await this.tasks.findInList(user.id, listId);
+    const tasks = await this.tasks.findInList(user.id, listId, query);
+
+    return tasks.map(toTask);
+  }
+
+  // «All tasks» (spec 7.3): те же параметры и порядок, что у запроса по
+  // списку.
+  @Get('tasks')
+  @ApiOperation({
+    summary: 'Tasks of all lists of the user, filtered and sorted',
+  })
+  @ApiOkResponse({ type: TaskDto, isArray: true })
+  @ApiBadRequestResponse({ description: 'Invalid query' })
+  async findAll(
+    @CurrentUser() user: User,
+    @Query() query: TaskQueryDto,
+  ): Promise<Task[]> {
+    const tasks = await this.tasks.findAll(user.id, query);
 
     return tasks.map(toTask);
   }

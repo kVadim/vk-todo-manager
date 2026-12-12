@@ -9,7 +9,8 @@ import { formatDueDate } from '../../../core/dates';
 import { PRIORITY_LABELS, STATUS_OPTIONS } from '../task-options';
 
 // Строка задачи (spec 9.3): название, приоритет, срок (просроченный
-// выделен), быстрая смена статуса, Edit и Delete. Сама ничего не сохраняет —
+// выделен), в «All tasks» — название списка, быстрая смена статуса, Edit и
+// Delete. Сама ничего не сохраняет —
 // сообщает странице через outputs.
 @Component({
   imports: [
@@ -29,6 +30,8 @@ export class TaskItem {
   readonly task = input.required<Task>();
   // Сегодняшняя дата YYYY-MM-DD: от неё считается просрочка.
   readonly today = input.required<string>();
+  // Название списка задачи — только в «All tasks»; null — не показывать.
+  readonly listName = input<string | null>(null);
 
   readonly statusChange = output<TaskStatus>();
   readonly edit = output<void>();

@@ -7,7 +7,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import type { Task, TaskList } from '@vk-todo/shared';
 import { of } from 'rxjs';
 import { ListsStore } from '../../../core/lists.store';
@@ -39,11 +39,21 @@ describe('TaskListPage', () => {
     remove: vi.fn<TasksApi['remove']>(),
   };
   const dialog = { open: vi.fn() };
-  const router = { navigateByUrl: vi.fn<Router['navigateByUrl']>() };
+  const router = {
+    navigateByUrl: vi.fn<Router['navigateByUrl']>(),
+    navigate: vi.fn<Router['navigate']>(),
+  };
   const snackBar = { open: vi.fn<MatSnackBar['open']>() };
   let http: HttpTestingController;
 
-  function setup(listId: string): ComponentFixture<TaskListPage> {
+  // listId не задан — режим «All tasks» (data.mode = 'all'); query —
+  // query-параметры адреса; withTemplate — настоящий шаблон со всеми
+  // дочерними компонентами.
+  function setup(
+    listId?: string,
+    query: Record<string, unknown> = {},
+    withTemplate = false,
+  ): ComponentFixture<TaskListPage> {
     TestBed.configureTestingModule({
       imports: [TaskListPage],
       providers: [
@@ -53,15 +63,25 @@ describe('TaskListPage', () => {
         { provide: TasksApi, useValue: api },
         { provide: MatDialog, useValue: dialog },
         { provide: Router, useValue: router },
+        { provide: ActivatedRoute, useValue: {} },
         { provide: MatSnackBar, useValue: snackBar },
       ],
     });
-    TestBed.overrideComponent(TaskListPage, {
-      set: { template: '', imports: [] },
-    });
+    if (!withTemplate) {
+      TestBed.overrideComponent(TaskListPage, {
+        set: { template: '', imports: [] },
+      });
+    }
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(TaskListPage);
-    fixture.componentRef.setInput('listId', listId);
+    if (listId === undefined) {
+      fixture.componentRef.setInput('mode', 'all');
+    } else {
+      fixture.componentRef.setInput('listId', listId);
+    }
+    for (const [name, value] of Object.entries(query)) {
+      fixture.componentRef.setInput(name, value);
+    }
     TestBed.tick();
 
     return fixture;
@@ -87,12 +107,16 @@ describe('TaskListPage', () => {
     store.refresh.mockReset();
     store.refresh.mockResolvedValue();
     api.tasksUrl.mockReset();
-    api.tasksUrl.mockImplementation((id) => `/api/lists/${id}/tasks`);
+    api.tasksUrl.mockImplementation((id) =>
+      id === undefined ? '/api/tasks' : `/api/lists/${id}/tasks`,
+    );
     api.update.mockReset();
     api.remove.mockReset();
     dialog.open.mockReset();
     router.navigateByUrl.mockReset();
     router.navigateByUrl.mockResolvedValue(true);
+    router.navigate.mockReset();
+    router.navigate.mockResolvedValue(true);
     snackBar.open.mockReset();
   });
 
@@ -267,5 +291,190 @@ describe('TaskListPage', () => {
 
     http.expectOne(TASKS_URL).flush([TASK]);
     expect(store.refresh).toHaveBeenCalledOnce();
+  });
+
+  // Фильтры (spec 9.4): параметры запроса берутся из query-параметров адреса.
+  it('sends the search and filters from the URL as request params', () => {
+    store.lists.set([WORK]);
+    store.loaded.set(true);
+
+    setup('1', { q: ' milk ', status: 'TODO' });
+
+    http.expectOne(`${TASKS_URL}?search=milk&status=TODO`);
+  });
+
+  it('does not send invalid URL values', () => {
+    store.lists.set([WORK]);
+    store.loaded.set(true);
+
+    setup('1', { status: 'FOO', priority: ['LOW', 'HIGH'], due: 'all' });
+
+    http.expectOne(TASKS_URL);
+  });
+
+  it('requests tasks again when a query input changes', async () => {
+    store.lists.set([WORK]);
+    store.loaded.set(true);
+    const fixture = setup('1');
+    http.expectOne(TASKS_URL).flush([TASK]);
+    await fixture.whenStable();
+
+    fixture.componentRef.setInput('priority', 'HIGH');
+    TestBed.tick();
+
+    http.expectOne(`${TASKS_URL}?priority=HIGH`);
+  });
+
+  it('keeps the previous tasks while the new filter result loads', async () => {
+    store.lists.set([WORK]);
+    store.loaded.set(true);
+    const fixture = setup('1');
+    http.expectOne(TASKS_URL).flush([TASK]);
+    await fixture.whenStable();
+    // Шаблон читает visibleTasks при каждом показе; без шаблона — вручную.
+    expect(fixture.componentInstance.visibleTasks()).toEqual([TASK]);
+
+    fixture.componentRef.setInput('q', 'rent');
+    TestBed.tick();
+    const request = http.expectOne(`${TASKS_URL}?search=rent`);
+    expect(fixture.componentInstance.visibleTasks()).toEqual([TASK]);
+
+    request.flush([]);
+    await fixture.whenStable();
+    expect(fixture.componentInstance.visibleTasks()).toEqual([]);
+  });
+
+  it('navigates with the new filters in the URL and replaces history', () => {
+    const page = setup('1').componentInstance;
+
+    page.changeQuery({ search: 'milk', status: 'DONE', due: 'all' });
+
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith([], {
+      relativeTo: TestBed.inject(ActivatedRoute),
+      queryParams: { q: 'milk', status: 'DONE' },
+      replaceUrl: true,
+    });
+  });
+
+  it('resets the filters by navigating with no params', () => {
+    const page = setup('1').componentInstance;
+
+    page.resetFilters();
+
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(
+      [],
+      expect.objectContaining({ queryParams: {}, replaceUrl: true }),
+    );
+  });
+
+  // «All tasks» (spec 9.3): страница без listId, задачи всех списков.
+  it('loads all tasks at once without waiting for the lists', () => {
+    setup();
+
+    http.expectOne('/api/tasks');
+    expect(snackBar.open).not.toHaveBeenCalled();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  // Роутер кладёт в input и query-параметры: ?listId= на /tasks не должен
+  // переключать страницу на список (замечание security-reviewer).
+  it('stays in All tasks when the URL has a listId query param', () => {
+    store.lists.set([WORK]);
+    store.loaded.set(true);
+
+    const page = setup(undefined, { listId: '1' }).componentInstance;
+
+    http.expectOne('/api/tasks');
+    expect(page.allTasks()).toBe(true);
+    expect(page.list()).toBeUndefined();
+    expect(page.title()).toBe('All tasks');
+    expect(snackBar.open).not.toHaveBeenCalled();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('maps list ids to names only in All tasks', () => {
+    store.lists.set([WORK, { ...WORK, id: 2, name: 'Home' }]);
+
+    const all = setup().componentInstance;
+    http.expectOne('/api/tasks');
+    expect(all.listNames()).toEqual(
+      new Map([
+        [1, 'Work'],
+        [2, 'Home'],
+      ]),
+    );
+  });
+
+  it('has no list names inside a list', async () => {
+    const page = await setupWithTasks();
+
+    expect(page.listNames()).toBeNull();
+  });
+
+  it('cannot create a task in All tasks without lists', () => {
+    const page = setup().componentInstance;
+    http.expectOne('/api/tasks');
+
+    expect(page.canCreate()).toBe(false);
+  });
+
+  it('opens the dialog without a list when creating in All tasks', async () => {
+    store.lists.set([WORK]);
+    const page = setup().componentInstance;
+    http.expectOne('/api/tasks').flush([]);
+    closeDialogWith(undefined);
+
+    await page.createTask();
+
+    expect(dialog.open).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({ data: { listId: undefined } }),
+    );
+  });
+
+  // Настоящий шаблон: пустые состояния (spec 9.6).
+  it('shows No tasks match with Reset filters when filtered', async () => {
+    store.lists.set([WORK]);
+    store.loaded.set(true);
+    const fixture = setup('1', { q: 'zzz' }, true);
+    http.expectOne(`${TASKS_URL}?search=zzz`).flush([]);
+    await fixture.whenStable();
+
+    const empty: HTMLElement =
+      fixture.nativeElement.querySelector('app-empty-state');
+    expect(empty.textContent).toContain('No tasks match');
+    expect(empty.querySelector('button')?.textContent).toContain(
+      'Reset filters',
+    );
+  });
+
+  it('shows No tasks yet with New task when not filtered', async () => {
+    store.lists.set([WORK]);
+    store.loaded.set(true);
+    const fixture = setup('1', {}, true);
+    http.expectOne(TASKS_URL).flush([]);
+    await fixture.whenStable();
+
+    const empty: HTMLElement =
+      fixture.nativeElement.querySelector('app-empty-state');
+    expect(empty.textContent).toContain('No tasks yet');
+    expect(empty.querySelector('button')?.textContent).toContain('New task');
+  });
+
+  it('asks to create a list first in All tasks without lists', async () => {
+    store.loaded.set(true);
+    const fixture = setup(undefined, {}, true);
+    http.expectOne('/api/tasks').flush([]);
+    await fixture.whenStable();
+
+    const empty: HTMLElement =
+      fixture.nativeElement.querySelector('app-empty-state');
+    expect(empty.textContent).toContain('Create a list first');
+    expect(empty.querySelector('button')).toBeNull();
+    const buttons: HTMLButtonElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('button'),
+    );
+    const create = buttons.find((b) => b.textContent?.includes('New task'));
+    expect(create?.disabled).toBe(true);
   });
 });
