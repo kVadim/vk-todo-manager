@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -17,7 +19,8 @@ const USER: AuthUser = {
 // Настоящие маршруты с guard'ами (spec 9.1): после входа главная страница
 // открывается в оболочке с шапкой, боковой панелью и основной областью
 // (spec 9.2), без входа — переход на страницу входа. AuthService подменён:
-// пользователь задаётся напрямую, без запроса /api/auth/me.
+// пользователь задаётся напрямую, без запроса /api/auth/me. Оболочка
+// загружает списки — HTTP подменён тестовым бэкендом, запрос в сеть не уходит.
 describe('App', () => {
   function setup(user: AuthUser | null): void {
     const currentUser = signal(user);
@@ -26,6 +29,8 @@ describe('App', () => {
       imports: [App],
       providers: [
         provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         {
           provide: AuthService,
           useValue: {

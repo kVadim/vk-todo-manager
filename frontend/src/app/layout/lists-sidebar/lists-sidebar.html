@@ -1,0 +1,63 @@
+@if (loading()) {
+  <mat-progress-bar
+    class="lists-sidebar__progress"
+    mode="indeterminate"
+    aria-label="Loading lists"
+  />
+}
+
+<div class="lists-sidebar">
+  <div class="lists-sidebar__header">
+    <h2 class="lists-sidebar__heading">Lists</h2>
+    <button matButton (click)="create()">
+      <mat-icon>add</mat-icon>
+      New list
+    </button>
+  </div>
+
+  @if (error()) {
+    <div class="lists-sidebar__error">
+      <p class="lists-sidebar__error-text">Lists could not be loaded.</p>
+      <button matButton="outlined" (click)="retry()">Retry</button>
+    </div>
+  }
+
+  <!-- Ссылка и кнопка меню — соседи, а не вложенные элементы: кнопка
+       внутри ссылки недопустима в HTML и путает экранные дикторы. Поэтому
+       свой список, а не mat-nav-list. -->
+  <ul class="lists-sidebar__items">
+    @for (list of lists(); track list.id) {
+      <li class="lists-sidebar__item">
+        <a
+          class="lists-sidebar__link"
+          [routerLink]="['/lists', list.id]"
+          routerLinkActive="lists-sidebar__link--active"
+          ariaCurrentWhenActive="page"
+        >
+          {{ list.name }}
+        </a>
+        <button
+          matIconButton
+          [matMenuTriggerFor]="listMenu"
+          [matMenuTriggerData]="{ list }"
+          [attr.aria-label]="'Actions for ' + list.name"
+        >
+          <mat-icon>more_vert</mat-icon>
+        </button>
+      </li>
+    }
+  </ul>
+</div>
+
+<mat-menu #listMenu="matMenu">
+  <ng-template matMenuContent let-list="list">
+    <button mat-menu-item (click)="rename(list)">
+      <mat-icon>edit</mat-icon>
+      <span>Rename</span>
+    </button>
+    <button mat-menu-item (click)="confirmDelete(list)">
+      <mat-icon>delete</mat-icon>
+      <span>Delete</span>
+    </button>
+  </ng-template>
+</mat-menu>

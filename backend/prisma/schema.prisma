@@ -28,6 +28,24 @@ model User {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
+  lists List[]
+
   // Пользователь определяется парой провайдер + id у провайдера.
   @@unique([provider, providerUserId])
+}
+
+// Список (проект) пользователя (spec 5). Задачи и их каскадное удаление
+// вместе со списком появятся в F3 (модель Task).
+model List {
+  id        Int      @id @default(autoincrement())
+  // Владелец; при удалении пользователя его списки удаляются.
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // 1–100 символов после обрезки пробелов — проверяется в DTO.
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Все запросы к спискам фильтруются по владельцу.
+  @@index([userId])
 }

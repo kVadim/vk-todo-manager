@@ -8,11 +8,12 @@ import { ClockModule } from './clock/clock.module.js';
 import { ApiExceptionFilter } from './common/api-exception.filter.js';
 import { createValidationPipe } from './common/validation.js';
 import { validateEnv } from './config/env.js';
+import { ListsModule } from './lists/lists.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { UsersModule } from './users/users.module.js';
 
-// Корневой модуль приложения. Модули фич (списки, задачи, уведомления)
-// подключаются сюда в F2–F5.
+// Корневой модуль приложения. Модули фич (задачи, уведомления)
+// подключаются сюда в F3–F5.
 @Module({
   imports: [
     // Читает backend/.env и проверяет переменные при старте (spec 11).
@@ -24,6 +25,7 @@ import { UsersModule } from './users/users.module.js';
     ClockModule,
     UsersModule,
     AuthModule,
+    ListsModule,
     // Тестовый вход: если флаг выключен, модуль не подключается вовсе и
     // маршрута нет (spec 6). Условие проверяется один раз при старте,
     // после загрузки .env.

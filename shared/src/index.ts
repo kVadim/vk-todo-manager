@@ -41,3 +41,17 @@ export interface AuthUser {
   displayName: string;
   avatarUrl: string | null;
 }
+
+// --- Списки (spec 5, 7.3) ---------------------------------------------------
+
+// Список в ответах API. Счётчики taskCount и openTaskCount добавятся в F3
+// вместе с задачами.
+export interface TaskList {
+  id: number;
+  name: string;
+}
+
+// Тело POST /api/lists и PATCH /api/lists/:id.
+export interface ListNameRequest {
+  name: string;
+}

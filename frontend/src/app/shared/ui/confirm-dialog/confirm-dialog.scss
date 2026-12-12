@@ -1,0 +1,15 @@
+@use '@angular/material' as mat;
+
+.confirm-dialog__message {
+  margin: 0;
+}
+
+// Кнопка подтверждения опасного действия — цветом ошибки из темы.
+.confirm-dialog__confirm {
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--mat-sys-error),
+      filled-label-text-color: var(--mat-sys-on-error),
+    )
+  );
+}

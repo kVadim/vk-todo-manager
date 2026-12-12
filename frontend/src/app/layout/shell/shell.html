@@ -13,8 +13,10 @@
      выезжающей (mode="over") в F6. -->
 <mat-sidenav-container class="shell__body">
   <mat-sidenav mode="side" opened>
-    <!-- Место под «All tasks» и списки (F2, F4) -->
-    <nav></nav>
+    <!-- Пункт «All tasks» над списками появится в F4 -->
+    <nav>
+      <app-lists-sidebar />
+    </nav>
   </mat-sidenav>
 
   <mat-sidenav-content>

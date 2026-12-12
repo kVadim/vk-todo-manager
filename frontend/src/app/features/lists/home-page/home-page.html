@@ -1,0 +1,13 @@
+@if (isEmpty()) {
+  <app-empty-state
+    icon="playlist_add"
+    title="No lists yet"
+    message="Create a list for a project or an area of your life."
+    [headingLevel]="1"
+  >
+    <button matButton="filled" (click)="createList()">
+      <mat-icon>add</mat-icon>
+      Create list
+    </button>
+  </app-empty-state>
+}

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ValidationPipe,
+  type ArgumentMetadata,
   type ValidationError,
 } from '@nestjs/common';
 import type { ApiErrorDetail } from '@vk-todo/shared';
@@ -13,10 +14,25 @@ export class ValidationException extends BadRequestException {
   }
 }
 
+// Глобальный pipe запускается раньше pipe параметра и с transform: true
+// превращает параметр пути типа number в число через +value. Тогда
+// ParseIdPipe видел бы уже 1000 вместо «1e3» и 16 вместо «0x10». Параметры
+// пути оставляем строками: их форму проверяет ParseIdPipe.
+class ApiValidationPipe extends ValidationPipe {
+  protected override transformPrimitive(
+    value: unknown,
+    metadata: ArgumentMetadata,
+  ): unknown {
+    return metadata.type === 'param'
+      ? value
+      : super.transformPrimitive(value, metadata);
+  }
+}
+
 // Глобальный ValidationPipe (spec 7.1): лишние поля в запросе дают 400,
-// тело и параметры приводятся к классам DTO.
+// тело и query приводятся к классам DTO.
 export function createValidationPipe(): ValidationPipe {
-  return new ValidationPipe({
+  return new ApiValidationPipe({
     whitelist: true,
     forbidNonWhitelisted: true,
     transform: true,

@@ -9,9 +9,9 @@ due-soon tasks over WebSocket.
 - **Database:** SQLite via Prisma 7
 - **Tests:** Vitest in both apps
 
-> **Status:** work in progress. The project skeleton (F0) and sign-in with
-> Google and GitHub (F1) are in place; sections marked _Coming in Fx_ are
-> filled in as features land.
+> **Status:** work in progress. The project skeleton (F0), sign-in with
+> Google and GitHub (F1) and lists (F2) are in place; sections marked
+> _Coming in Fx_ are filled in as features land.
 
 ## Requirements
 
@@ -285,9 +285,19 @@ Covered so far (the list grows with each feature):
   session (tampered, expired, foreign and stale tokens). The cookie has the
   right flags, and logout deletes it. Requests from another origin get
   `403`. Test sign-in works only behind its flag.
+- **Lists (required part):** a user creates a list and sees it in
+  `GET /api/lists`. Lists come back in creation order, can be renamed and
+  deleted. Names are validated after trimming (1–100 characters), extra
+  body fields such as `userId` are rejected, and malformed ids get `400`.
+  Every endpoint answers `401` without a session.
+- **Access to another user's lists (required part):** user B gets `404` on
+  renaming or deleting user A's list, B's `GET /api/lists` contains nothing
+  of A, and A's list stays unchanged. Requests from another origin get
+  `403`. Deleting a user deletes their lists.
 - **Frontend:** the auth service, the route guards, the HTTP error
-  interceptor, the sign-in page, the user menu, and routing into the app
-  shell.
+  interceptor, the sign-in page, the user menu, routing into the app shell,
+  the lists store, the list dialog with its validation, the sidebar (delete
+  only after confirmation), the home page and the list page.
 - The API error format for an unknown route.
 
 ## API
@@ -321,8 +331,21 @@ data (`POST`, `PUT`, `PATCH`, `DELETE`) with an `Origin` header other than
 | GET    | `/api/auth/me`                                           | Current user: `{ id, provider, email, displayName, avatarUrl }`                                   |
 | POST   | `/api/auth/logout`                                       | Delete the session cookie; `204`                                                                  |
 | POST   | `/api/auth/test-login`                                   | Development only, see "Test sign-in"                                                              |
+| GET    | `/api/lists`                                             | Lists of the current user in creation order: `[{ id, name }]`                                     |
+| POST   | `/api/lists`                                             | Create a list from `{ name }`; `201` with the list                                                |
+| PATCH  | `/api/lists/:id`                                         | Rename a list with `{ name }`; `200` with the list                                                |
+| DELETE | `/api/lists/:id`                                         | Delete a list (from F3 on, with its tasks); `204`, see "Deleting a list"                          |
 
-_Lists and tasks are coming with F2–F4._
+- **Data is private.** Every list request works only with the current
+  user's lists. Another user's list answers `404`, exactly like a missing
+  one.
+- **List names** are trimmed and must then be 1–100 characters. Names may
+  repeat.
+- **Ids in the path** must be integers from 1 to 2147483647, written as
+  plain decimal digits without a sign or leading zeros. Anything else, for
+  example `abc`, `1e3` or `007`, gets `400 VALIDATION_ERROR`.
+
+_Tasks, search and filters are coming with F3–F4._
 
 ## WebSocket notifications
 
@@ -331,7 +354,12 @@ rules and the check interval._
 
 ## Deleting a list
 
-_Coming in F2._
+Deleting a list **deletes all of its tasks** too (cascade delete). The app
+asks for confirmation first: list menu (⋮) → **Delete** → confirm. There
+is no undo. Tasks come with F3; from then on the confirmation also says
+how many tasks will be deleted.
+
+Through the API: `DELETE /api/lists/:id` answers `204`.
 
 ## Sample data
 

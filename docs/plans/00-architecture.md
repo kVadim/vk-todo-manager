@@ -33,7 +33,7 @@
 | `TasksModule` | `/lists/:listId/tasks`, `/tasks` («All tasks») и `/tasks/:id`. Оба списочных запроса идут через один метод поиска с необязательным `listId` (7.4). Сервис заполняет `searchText` при каждом сохранении и сортирует результат в коде |
 | `SampleDataModule` | `POST /api/sample-data` (7.3). Создаёт данные через `ListsService` и `TasksService`, чтобы не обходить `searchText` и проверки |
 | `NotificationsModule` | `NotificationsService` — расчёт набора уведомлений и `ack` (8.2). `NotificationsGateway` — соединения `/ws` (8.1, 8.3) |
-| `common/` | Exception filter и `exceptionFactory`, который превращает ошибки class-validator в `details[]` (7.2) |
+| `common/` | Exception filter и `exceptionFactory`, который превращает ошибки class-validator в `details[]` (7.2). `ParseIdPipe` — `id` из пути, целое 1…2147483647 в десятичной записи без знака и ведущих нулей, иначе 400 с `details` (7.1). Глобальный `ValidationPipe` параметры пути не приводит к числу (`ApiValidationPipe`), иначе `ParseIdPipe` видел бы 1000 вместо «1e3». `orNotFound()` — ошибку Prisma P2025 у `update` и `delete` с `where: { id, userId }` превращает в 404 |
 
 ### 2.2. Зависимости
 
@@ -93,14 +93,17 @@ core/       AuthService (auth.service.ts) — user (signal), loadMe() для
               меткой SKIP_ERROR_HANDLING (http-context.ts) не трогает
             NotificationsSocket — WebSocket, переподключение 1, 2, 4 … 30 с,
               signals status и notifications, subscribe(), ack(), 4401 → /login
-            ListsStore — lists, loading, error; create, rename, remove, reload
+            ListsStore (lists.store.ts) — lists, loading, loaded, error; load, create,
+              rename, remove, reset; загружает и сбрасывает Shell
             даты — Date ↔ YYYY-MM-DD по локальным компонентам
 layout/     ShellComponent — шапка, MatSidenav (side, < 768px — over),
               router-outlet
             UserMenu — аватар, имя, меню с Logout; до F5 стоит прямо в шапке
               Shell
             AppHeader (F5) — ConnectionStatus, NotificationBell, UserMenu
-            ListsSidebar, ListDialog (New list и Rename)
+            ListsSidebar — свой список ссылок (не mat-nav-list: кнопка меню внутри
+              ссылки недопустима), New list, меню Rename / Delete
+            ListDialog (New list и Rename), openListDialog()
 features/   auth/LoginPage
             lists/HomePage — `/`: переход на первый список или пустое состояние
             tasks/TaskListPage — `/lists/:listId` и `/tasks` («All tasks»);
@@ -108,14 +111,17 @@ features/   auth/LoginPage
               с названием списка); TaskDialog (в «All tasks» — с выбором списка)
             notifications/NotificationPanel — CDK Overlay, группы, настройки;
               NotificationToasts — правила toast (9.5), очередь MatSnackBar
-shared/ui/  EmptyState — четыре пустых состояния (9.6)
-            ConfirmDialog — подтверждение удаления на MatDialog
+shared/ui/  EmptyState — четыре пустых состояния (9.6), уровень заголовка
+              задаётся (на странице без h1 — h1)
+            ConfirmDialog — подтверждение удаления на MatDialog, openConfirmDialog()
 ```
 
 ### 3.2. Потоки данных
 
 - **Вход.** `provideAppInitializer` вызывает `AuthService.loadMe()` до первой навигации. Guard'ы читают сигнал `user` (6, 9.1).
+- **Маршруты.** Все экраны грузятся лениво (`loadComponent`): с F2 начальный бандл иначе превышал бюджет сборки (500 кБ).
 - **Списки.** `ListsStore` — единственный источник списков. Его читают боковая панель, `HomePage`, `TaskListPage`, а также `TaskItem` и `TaskDialog` в «All tasks», где название списка ищется по `listId`.
+- **URL API — только из числовых id.** `TaskListPage` и остальные экраны строят адреса запросов (`/api/lists/${id}/tasks` и т. п.) из числового `id` списка из `ListsStore` или проверенного параметра (`/^[1-9]\d*$/`), а не из сырого параметра маршрута: Angular декодирует `%2F`, и ссылка вида `/lists/..%2Fsample-data` увела бы запрос с cookie пользователя на другой путь API (замечание `security-reviewer` в F2).
 - **Задачи.** `TaskListPage` получает `listId` (его нет в «All tasks») и фильтры из маршрута и query-параметров и загружает задачи при каждом изменении. После создания, изменения или удаления задачи перезагружает задачи и `ListsStore`, чтобы обновились счётчики в боковой панели.
 - **Уведомления.** `NotificationsSocket` подключается, когда появился пользователь, и отключается при выходе. Колокольчик и панель читают сигнал `notifications`, `NotificationToasts` сравнивает новый набор с уже показанными id.
 - **Ошибки.** Как не показывать ошибку 400 дважды — toast от interceptor'а и сообщение у поля в диалоге (9.3, 9.6), — решается в F3.
@@ -148,6 +154,7 @@ shared/ui/  EmptyState — четыре пустых состояния (9.6)
   - Тестовая база `test.db` пересоздаётся в `globalSetup`, переменные тестов задаются в `test.env` и важнее `.env`.
   - Фейковые таймеры — `vi.useFakeTimers()`. `nock` перехватывает модули `http`/`https` Node — проверено в F1: обмен кода и профиль у Google и GitHub подменяются без дополнительной настройки. Библиотека `oauth` передаёт токен Google в query-параметре `access_token`, а GitHub — в заголовке `Authorization`.
   - Тестам F2–F5 вход не нужен: `createSession(app)` из `test/helpers/session.ts` создаёт пользователя и cookie сессии, `createTestApp()` из `test/helpers/app.ts` собирает приложение как `main.ts`.
+- **Проверено в F2:** `better-sqlite3` включает внешние ключи SQLite по умолчанию (`PRAGMA foreign_keys` = 1), поэтому `onDelete: Cascade` работает и через адаптер Prisma: удаление пользователя удаляет его списки. На это опирается каскад задач в F3.
 - **Другое, что пригодится дальше:**
   - `ng serve` берёт `PORT` из окружения поверх любых настроек порта — переменную не задавать в окружении (README);
   - `shared/` подключается как пакет только с условием `types`: `nest build` его не собирает и за `rootDir` не выходит;
