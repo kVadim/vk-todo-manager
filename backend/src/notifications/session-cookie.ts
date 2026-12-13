@@ -1,10 +1,6 @@
 import type { IncomingMessage } from 'node:http';
 import { SESSION_COOKIE } from '../auth/auth-cookies.js';
 
-// Значение cookie сессии из заголовка Cookie запроса на подключение
-// (spec 8.1). cookie-parser подключён к HTTP-маршрутам и на запрос
-// подключения WebSocket не действует. Нет cookie или она битая — undefined:
-// SessionService.authenticate() вернёт null.
 export function sessionCookieOf(request: IncomingMessage): string | undefined {
   const header = request.headers.cookie;
   if (!header) {

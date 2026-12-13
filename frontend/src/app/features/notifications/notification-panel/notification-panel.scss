@@ -1,5 +1,3 @@
-// Панель на CDK Overlay: фон, скругление и тень — из токенов темы.
-// Длинный набор прокручивается внутри, настройки остаются внизу.
 .notification-panel {
   display: flex;
   flex-direction: column;
@@ -37,7 +35,6 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
-// Размер шрифта иконки равен её размеру в px.
 .notification-panel__empty-icon {
   width: 32px;
   height: 32px;
@@ -57,8 +54,6 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
-// У подвала свой отступ слева: без этого заголовок Settings стоял бы
-// правее заголовков групп.
 .notification-panel__group-title--settings {
   padding-inline: 0;
 }
@@ -115,8 +110,6 @@
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
-// Рамка фокуса с клавиатуры — своя: у mat-select Material меняет только
-// линию снизу.
 .notification-panel__interval {
   width: 160px;
   border-radius: var(--mat-sys-corner-extra-small);

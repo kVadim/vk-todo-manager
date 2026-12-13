@@ -6,25 +6,15 @@ import {
 } from '@nestjs/common';
 import type { ApiErrorDetail } from '@vk-todo/shared';
 
-// Ошибка валидации со списком полей. Exception filter превращает её в
-// ответ 400 VALIDATION_ERROR с details (spec 7.2).
 export class ValidationException extends BadRequestException {
   constructor(readonly details: ApiErrorDetail[]) {
     super('Validation failed');
   }
 }
 
-// Наши DTO плоские; 10 уровней — с большим запасом.
 export const MAX_BODY_DEPTH = 10;
 
-// Глобальный pipe запускается раньше pipe параметра и с transform: true
-// превращает параметр пути типа number в число через +value. Тогда
-// ParseIdPipe видел бы уже 1000 вместо «1e3» и 16 вместо «0x10». Параметры
-// пути оставляем строками: их форму проверяет ParseIdPipe.
 class ApiValidationPipe extends ValidationPipe {
-  // class-transformer обходит тело рекурсивно, и JSON вроде
-  // {"title":[[[[…]]]]} переполнял стек — 500. Глубину проверяем заранее,
-  // без рекурсии; ответ как у битого JSON: 400 без details (spec 7.2).
   override async transform(
     value: unknown,
     metadata: ArgumentMetadata,
@@ -49,8 +39,6 @@ class ApiValidationPipe extends ValidationPipe {
   }
 }
 
-// Глобальный ValidationPipe (spec 7.1): лишние поля в запросе дают 400,
-// тело и query приводятся к классам DTO.
 export function createValidationPipe(): ValidationPipe {
   return new ApiValidationPipe({
     whitelist: true,
@@ -60,8 +48,6 @@ export function createValidationPipe(): ValidationPipe {
   });
 }
 
-// Есть ли в значении объект или массив глубже maxDepth уровней. Сам
-// корневой объект — первый уровень. Обход стеком, а не рекурсией.
 export function isDeeperThan(value: unknown, maxDepth: number): boolean {
   const stack: Array<{ node: unknown; depth: number }> = [
     { node: value, depth: 1 },
@@ -83,8 +69,6 @@ export function isDeeperThan(value: unknown, maxDepth: number): boolean {
   return false;
 }
 
-// Разворачивает дерево ошибок class-validator в плоский список
-// { field, message }. Вложенные поля пишутся через точку: items.0.title.
 export function toDetails(
   errors: ValidationError[],
   parentField = '',

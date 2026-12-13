@@ -21,11 +21,8 @@ import {
   NOTIFICATION_TYPES,
 } from './notification-values.js';
 
-// Предел id в одном ack. 400 самых длинных id — около 13 КБ: сообщение
-// укладывается в предел 16 КБ. «Mark all as read» клиент шлёт пачками.
 export const MAX_ACK_IDS = 400;
 
-// Тело subscribe (spec 8.5).
 class SubscribeData {
   @IsArray({ message: 'types must be an array' })
   @ArrayUnique({ message: 'types must not repeat' })
@@ -41,8 +38,6 @@ class SubscribeData {
   intervalSec: NotificationInterval;
 }
 
-// Тело ack (spec 8.5). Id длиннее 100 символов не бывает:
-// due_soon:<id задачи>:<дата>.
 class AckData {
   @IsArray({ message: 'ids must be an array' })
   @ArrayMaxSize(MAX_ACK_IDS)
@@ -54,9 +49,6 @@ class AckData {
 export type ParseResult =
   { ok: true; message: ClientMessage } | { ok: false; error: string };
 
-// Разбор сообщения клиента: JSON вида { event, data } с известным event и
-// верными data. Ошибка — текст для события error (spec 8.4); значения
-// клиента в текст не попадают.
 export async function parseClientMessage(
   raw: RawData,
   isBinary: boolean,
@@ -72,8 +64,6 @@ export async function parseClientMessage(
     return { ok: false, error: 'Message is not valid JSON' };
   }
 
-  // class-transformer обходит данные рекурсивно: глубокое сообщение
-  // переполнило бы стек (как тело HTTP-запроса в F3).
   if (isDeeperThan(value, MAX_BODY_DEPTH)) {
     return { ok: false, error: 'Message is nested too deeply' };
   }
@@ -114,8 +104,6 @@ export async function parseClientMessage(
   }
 }
 
-// Первая ошибка проверки data или null. Лишние поля в data — ошибка, как у
-// HTTP (whitelist + forbidNonWhitelisted).
 async function dataError(
   type: new () => object,
   data: unknown,
@@ -128,8 +116,6 @@ async function dataError(
     whitelist: true,
     forbidNonWhitelisted: true,
   });
-  // Текст class-validator о лишнем поле содержит имя этого поля, а значения
-  // клиента в текст ошибки не попадают (spec 8.4).
   if (errors.some((error) => error.constraints?.['whitelistValidation'])) {
     return 'data has unknown fields';
   }
@@ -139,13 +125,11 @@ async function dataError(
     return errors.length > 0 ? 'Invalid data' : null;
   }
 
-  // Не массив — об этом и сказать, а не о пределе длины или элементах.
   return (
     constraints['isArray'] ?? Object.values(constraints)[0] ?? 'Invalid data'
   );
 }
 
-// Проверенные данные subscribe; типы — в каноническом порядке.
 function toSubscribe(data: unknown): NotificationSettings {
   const { types, intervalSec } = data as SubscribeData;
 
@@ -159,7 +143,6 @@ function toIds(data: unknown): string[] {
   return [...(data as AckData).ids];
 }
 
-// Текст сообщения: ws отдаёт Buffer, ArrayBuffer или куски Buffer[].
 function rawText(raw: RawData): string {
   if (Array.isArray(raw)) {
     return Buffer.concat(raw).toString('utf8');

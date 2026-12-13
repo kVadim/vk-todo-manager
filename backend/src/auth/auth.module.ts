@@ -9,13 +9,9 @@ import { GithubStrategy } from './oauth/github.strategy.js';
 import { GoogleStrategy } from './oauth/google.strategy.js';
 import { SessionService } from './session.service.js';
 
-// Вход через Google и GitHub, сессия и глобальный guard (spec 6, 7.1).
-// SessionService экспортируется: он нужен тестовому входу и в F5 gateway.
 @Module({
   imports: [
     UsersModule,
-    // Один секрет подписывает cookie сессии и cookie состояния входа.
-    // Алгоритм зафиксирован и при подписи, и при проверке.
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService): JwtModuleOptions => ({
@@ -30,7 +26,6 @@ import { SessionService } from './session.service.js';
     SessionService,
     GoogleStrategy,
     GithubStrategy,
-    // Здесь, а не в AppModule: зависимости guard'а живут в этом модуле.
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,

@@ -15,10 +15,8 @@ import { SampleDataModule } from './sample-data/sample-data.module.js';
 import { TasksModule } from './tasks/tasks.module.js';
 import { UsersModule } from './users/users.module.js';
 
-// Корневой модуль приложения. Модуль уведомлений подключится сюда в F5.
 @Module({
   imports: [
-    // Читает backend/.env и проверяет переменные при старте (spec 11).
     ConfigModule.forRoot({
       isGlobal: true,
       validate: validateEnv,
@@ -31,16 +29,11 @@ import { UsersModule } from './users/users.module.js';
     TasksModule,
     SampleDataModule,
     NotificationsModule,
-    // Тестовый вход: если флаг выключен, модуль не подключается вовсе и
-    // маршрута нет (spec 6). Условие проверяется один раз при старте,
-    // после загрузки .env.
     ConditionalModule.registerWhen(TestLoginModule, isTestLoginEnabled, {
       debug: false,
     }),
   ],
   providers: [
-    // Глобальные pipe и filter заданы провайдерами, а не через
-    // app.useGlobal*(): так они действуют и в тестах, собранных из AppModule.
     {
       provide: APP_PIPE,
       useFactory: createValidationPipe,

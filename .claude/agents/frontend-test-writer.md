@@ -76,9 +76,7 @@ Rules:
   For partial test models use one `as Type` (`{ ... } as Task`); create
   real objects for library types (`new Date(2026, 10, 30)`).
 - Explicit types, no `any`. Lines up to 80 characters.
-- Comments: add the temporary Russian review comments required by
-  CLAUDE.md (Workflow) above `describe` and at non-obvious places; no
-  other comments.
+- Comments only for genuinely confusing logic: short and in English.
 - Do not change production code. If a test cannot be written without a
   change, describe the problem in the report.
 - While reading, note strange or wrong code: possible bugs, missing error

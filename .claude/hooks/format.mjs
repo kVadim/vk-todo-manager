@@ -4,7 +4,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-// Читаем JSON события из stdin: путь к файлу — в tool_input.file_path.
 async function readInput() {
   let raw = '';
   for await (const chunk of process.stdin) {
@@ -13,7 +12,6 @@ async function readInput() {
   return JSON.parse(raw || '{}');
 }
 
-// Форматирует один файл, если он в проекте и Prettier его не пропускает.
 async function formatFile(filePath) {
   const projectDir = path.resolve(
     process.env.CLAUDE_PROJECT_DIR ?? process.cwd(),
@@ -21,16 +19,12 @@ async function formatFile(filePath) {
   const file = path.resolve(filePath);
   const relative = path.relative(projectDir, file);
 
-  // Файлы вне проекта (например, scratchpad) не трогаем.
   if (relative.startsWith('..') || path.isAbsolute(relative)) {
     return;
   }
 
-  // Prettier из node_modules проекта; до npm install его нет — выходим.
   const prettier = await import('prettier');
 
-  // Те же исключения, что у `prettier --check .`: .gitignore и
-  // .prettierignore (Markdown, .claude/, dist, сгенерированный клиент).
   const info = await prettier.getFileInfo(file, {
     ignorePath: [
       path.join(projectDir, '.gitignore'),
@@ -48,8 +42,6 @@ async function formatFile(filePath) {
     filepath: file,
   });
 
-  // Пишем, только если что-то изменилось: лишняя запись сбивает отметку
-  // времени файла.
   if (formatted !== source) {
     await writeFile(file, formatted);
   }
@@ -62,6 +54,6 @@ try {
     await formatFile(filePath);
   }
 } catch {
-  // Ошибка форматирования не должна мешать работе: линт её покажет.
+  // Never block an edit: leave the file as it is.
 }
 process.exit(0);

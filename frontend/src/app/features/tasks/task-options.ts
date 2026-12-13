@@ -5,8 +5,6 @@ export interface TaskOption<T> {
   label: string;
 }
 
-// Значения для выпадающих списков (spec 9.3). satisfies сверяет их с
-// типами из shared/: опечатка в значении не скомпилируется.
 export const STATUS_OPTIONS = [
   { value: 'TODO', label: 'To do' },
   { value: 'IN_PROGRESS', label: 'In progress' },
@@ -25,8 +23,6 @@ export const PRIORITY_LABELS: Record<TaskPriority, string> = {
   HIGH: 'High',
 };
 
-// Категории срока для фильтра (spec 9.4). «All» — отдельный пункт панели
-// фильтров, как и у статуса и приоритета.
 export const DUE_OPTIONS = [
   { value: 'overdue', label: 'Overdue' },
   { value: 'today', label: 'Today' },

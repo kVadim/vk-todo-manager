@@ -1,20 +1,18 @@
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 
-// Проверка каркаса: приложение настроено так же, как в main.ts, а ответ на
-// неизвестный маршрут приходит в формате ошибок spec 7.2.
 describe('App (e2e)', () => {
-  let app: INestApplication;
+  let app: NestExpressApplication;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
 
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication<NestExpressApplication>();
     configureApp(app);
     await app.init();
   });
@@ -32,5 +30,11 @@ describe('App (e2e)', () => {
       error: 'NOT_FOUND',
       message: 'Cannot GET /api/nope',
     });
+  });
+
+  it('does not name the framework in the response headers', async () => {
+    const response = await request(app.getHttpServer()).get('/api/nope');
+
+    expect(response.headers['x-powered-by']).toBeUndefined();
   });
 });

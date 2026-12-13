@@ -38,6 +38,5 @@ docs/spec.md section 10 (required tests and how tests work),
   commands and the results.
 - If a test fails because of an application bug, do not change
   application code. Report the bug with file:line and the failing test.
-- Add the temporary Russian review comments required by CLAUDE.md
-  (Workflow) above each `describe` and at non-obvious places.
+- Comments only for genuinely confusing logic: short and in English.
 - Never read or print .env files. Do not edit docs/implementation-plan.md.

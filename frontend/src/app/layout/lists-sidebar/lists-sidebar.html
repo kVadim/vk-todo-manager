@@ -7,7 +7,6 @@
 }
 
 <div class="lists-sidebar">
-  <!-- Пункт «All tasks» — над списками (spec 9.2). -->
   <a
     class="lists-sidebar__link"
     routerLink="/tasks"
@@ -33,9 +32,6 @@
     </div>
   }
 
-  <!-- Ссылка и кнопка меню — соседи, а не вложенные элементы: кнопка
-       внутри ссылки недопустима в HTML и путает экранные дикторы. Поэтому
-       свой список, а не mat-nav-list. -->
   <ul class="lists-sidebar__items">
     @for (list of lists(); track list.id) {
       <li class="lists-sidebar__item">
@@ -46,8 +42,6 @@
           ariaCurrentWhenActive="page"
         >
           <span class="lists-sidebar__name">{{ list.name }}</span>
-          <!-- Счётчик незавершённых задач (spec 9.2); для экранного диктора —
-               со словами, а не просто число. -->
           @if (list.openTaskCount > 0) {
             <span class="lists-sidebar__count">
               {{ list.openTaskCount }}

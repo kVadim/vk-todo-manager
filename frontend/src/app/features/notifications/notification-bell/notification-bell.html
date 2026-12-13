@@ -1,5 +1,3 @@
-<!-- Кнопка без текста: aria-label обязателен. Число уведомлений
-     экранный диктор прочитает из описания значка. -->
 <button
   #button
   #origin="cdkOverlayOrigin"
@@ -16,8 +14,6 @@
   <mat-icon>notifications</mat-icon>
 </button>
 
-<!-- Push и отступ от краёв: на узком экране панель не помещается
-     правым краем к кнопке, и CDK сдвигает её внутрь окна. -->
 <ng-template
   cdkConnectedOverlay
   cdkConnectedOverlayHasBackdrop

@@ -23,10 +23,6 @@ const TASK = {
 } as Task;
 const TASKS_URL = '/api/lists/1/tasks';
 
-// Страница списка (spec 9.1, 9.3): неизвестный список — toast и переход на /,
-// удалённый открытый список — переход без toast, до загрузки — ничего;
-// задачи грузятся только для списка из store, после изменений страница
-// перезагружает задачи и счётчики.
 describe('TaskListPage', () => {
   const store = {
     lists: signal<TaskList[]>([]),
@@ -46,9 +42,6 @@ describe('TaskListPage', () => {
   const snackBar = { open: vi.fn<MatSnackBar['open']>() };
   let http: HttpTestingController;
 
-  // listId не задан — режим «All tasks» (data.mode = 'all'); query —
-  // query-параметры адреса; withTemplate — настоящий шаблон со всеми
-  // дочерними компонентами.
   function setup(
     listId?: string,
     query: Record<string, unknown> = {},
@@ -151,8 +144,6 @@ describe('TaskListPage', () => {
     expect(router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/');
   });
 
-  // Как ParseIdPipe на сервере: другие записи id — несуществующий список,
-  // а не список 1; адрес запроса задач из такого id не строится.
   it.each(['01', '0x1', '1e0', ' 1', '1.0', '../sample-data'])(
     'treats the route id "%s" as a missing list without requests',
     (listId) => {
@@ -293,7 +284,6 @@ describe('TaskListPage', () => {
     expect(store.refresh).toHaveBeenCalledOnce();
   });
 
-  // Фильтры (spec 9.4): параметры запроса берутся из query-параметров адреса.
   it('sends the search and filters from the URL as request params', () => {
     store.lists.set([WORK]);
     store.loaded.set(true);
@@ -331,7 +321,6 @@ describe('TaskListPage', () => {
     const fixture = setup('1');
     http.expectOne(TASKS_URL).flush([TASK]);
     await fixture.whenStable();
-    // Шаблон читает visibleTasks при каждом показе; без шаблона — вручную.
     expect(fixture.componentInstance.visibleTasks()).toEqual([TASK]);
 
     fixture.componentRef.setInput('q', 'rent');
@@ -367,7 +356,6 @@ describe('TaskListPage', () => {
     );
   });
 
-  // «All tasks» (spec 9.3): страница без listId, задачи всех списков.
   it('loads all tasks at once without waiting for the lists', () => {
     setup();
 
@@ -376,8 +364,6 @@ describe('TaskListPage', () => {
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
-  // Роутер кладёт в input и query-параметры: ?listId= на /tasks не должен
-  // переключать страницу на список (замечание security-reviewer).
   it('stays in All tasks when the URL has a listId query param', () => {
     store.lists.set([WORK]);
     store.loaded.set(true);
@@ -432,7 +418,6 @@ describe('TaskListPage', () => {
     );
   });
 
-  // Настоящий шаблон: пустые состояния (spec 9.6).
   it('shows No tasks match with Reset filters when filtered', async () => {
     store.lists.set([WORK]);
     store.loaded.set(true);

@@ -9,10 +9,8 @@ due-soon tasks over WebSocket.
 - **Database:** SQLite via Prisma 7
 - **Tests:** Vitest in both apps
 
-> **Status:** work in progress. The project skeleton (F0), sign-in with
-> Google and GitHub (F1), lists (F2), tasks with sample data (F3), search
-> with filters (F4) and WebSocket notifications (F5) are in place; sections
-> marked _Coming in Fx_ are filled in as features land.
+The app was built with Claude Code; see "Development with Claude Code" at
+the end.
 
 ## Requirements
 
@@ -109,7 +107,9 @@ npx prisma migrate dev --name <migration-name>
 frontend/   Angular app (dev server :4200)
 backend/    NestJS API and WebSocket gateway (:3000), Prisma schema
 shared/     TypeScript types shared by both apps (type-only)
-docs/       requirements, specification, implementation plan
+docs/       requirements, specification, architecture, feature plans,
+            implementation plan and history
+.claude/    Claude Code setup: rules, hooks, agents, skills
 ```
 
 ## Environment variables
@@ -136,6 +136,11 @@ Generate `JWT_SECRET` with:
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
+
+After restoring a database file from a copy, generate a new `JWT_SECRET`
+and restart the backend. Otherwise a session cookie issued before the
+restore can open the account of another user with the same id. Everyone
+signs in again.
 
 The backend validates its configuration on startup and refuses to start
 with a list of the invalid variables. Every variable without a default
@@ -231,7 +236,8 @@ the callback URL of the OAuth App differs from `GITHUB_CALLBACK_URL`.
   has no email in the app.
 - The session is a JWT in the HttpOnly cookie `todo_session`
   (`SameSite=Lax`), valid for 7 days. It survives page reloads and backend
-  restarts. **Logout** in the user menu deletes it.
+  restarts. **Logout** in the user menu deletes it and signs out the other
+  open tabs of the app too.
 - If sign-in fails or the user cancels it, the app shows "Sign-in failed"
   on the sign-in page. The backend log names the reason in a line like
   `WARN [OAuth google] Sign-in failed: …`.
@@ -243,7 +249,7 @@ set `AUTH_TEST_LOGIN=true` in `backend/.env` and restart the backend. The
 backend then logs a warning and accepts:
 
 ```bash
-# sign in and keep the session cookie in cookies.txt
+# sign in and keep the session cookie in cookies.txt (git-ignored)
 curl -i -c cookies.txt -X POST http://localhost:4200/api/auth/test-login \
   -H "Content-Type: application/json" \
   -d '{"provider":"github","providerUserId":"test-1","displayName":"Test User"}'
@@ -272,7 +278,15 @@ npm run test
   GitHub.
 - **Frontend:** Vitest through the Angular CLI (`ng test`).
 
-Covered so far (the list grows with each feature):
+One part at a time:
+
+```bash
+npm run test -w backend       # backend unit, then e2e
+npm run test:e2e -w backend   # backend e2e only
+npm run test -w frontend      # frontend
+```
+
+What the tests cover:
 
 - **SSO sign-in (required):** for Google and for GitHub, through the real
   callback endpoint with the provider mocked over HTTP (`nock`). Sign-in
@@ -442,19 +456,19 @@ A task in a response:
 `GET /api/lists/:listId/tasks` and `GET /api/tasks` take the same optional
 query parameters. When several are given, a task must match all of them.
 
-| Parameter  | Values                          | Meaning                                                                  |
-| ---------- | ------------------------------- | ------------------------------------------------------------------------ |
-| `search`   | up to 200 characters            | Substring of the title or description, case-insensitive, Cyrillic too    |
-| `status`   | `TODO`, `IN_PROGRESS`, `DONE`   | Tasks with this status                                                   |
-| `priority` | `LOW`, `MEDIUM`, `HIGH`         | Tasks with this priority                                                 |
-| `due`      | `overdue`, `today`, `week`, `all` | Due date category, see the next table and "Time zone" |
+| Parameter  | Values                            | Meaning                                                               |
+| ---------- | --------------------------------- | --------------------------------------------------------------------- |
+| `search`   | up to 200 characters              | Substring of the title or description, case-insensitive, Cyrillic too |
+| `status`   | `TODO`, `IN_PROGRESS`, `DONE`     | Tasks with this status                                                |
+| `priority` | `LOW`, `MEDIUM`, `HIGH`           | Tasks with this priority                                              |
+| `due`      | `overdue`, `today`, `week`, `all` | Due date category, see the next table and "Time zone"                 |
 
-| `due`             | Tasks                                                     |
-| ----------------- | --------------------------------------------------------- |
-| `overdue`         | Due before today and not `DONE`                           |
-| `today`           | Due today, any status                                     |
-| `week`            | Due from today to today + 6 days (seven days), any status |
-| `all` or omitted  | All tasks, including those without a due date             |
+| `due`            | Tasks                                                     |
+| ---------------- | --------------------------------------------------------- |
+| `overdue`        | Due before today and not `DONE`                           |
+| `today`          | Due today, any status                                     |
+| `week`           | Due from today to today + 6 days (seven days), any status |
+| `all` or omitted | All tasks, including those without a due date             |
 
 - `search` is trimmed; an empty one is ignored. `%` and `_` are ordinary
   characters.
@@ -494,9 +508,9 @@ the server pushes notifications about overdue and due-soon tasks.
 Only tasks that are not `DONE` count. "Today" is the server's date (see
 "Time zone").
 
-| Type       | Condition                                                  |
-| ---------- | ---------------------------------------------------------- |
-| `overdue`  | Due before today                                           |
+| Type       | Condition                                                 |
+| ---------- | --------------------------------------------------------- |
+| `overdue`  | Due before today                                          |
 | `due_soon` | Due today or in the next three days (today + 3 inclusive) |
 
 - A notification id is `<type>:<taskId>:<dueDate>`, for example
@@ -509,12 +523,12 @@ Only tasks that are not `DONE` count. "Today" is the server's date (see
 
 ### When the server sends notifications
 
-| Moment                                                                   | Messages                                                                                               |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| Connect                                                                  | `subscribed` with the current settings, then `notifications` with `reason: "connect"`, even if empty |
-| Every check interval (60 s by default; the user can pick 30 s, 1 min or 5 min) | `notifications` with `reason: "interval"`, only if the set has changed for this connection             |
-| After `subscribe`                                                        | `subscribed` and `notifications` with `reason: "subscribe"`, to every open tab of the user            |
-| After `ack`                                                              | `notifications` with `reason: "ack"`, to every open tab of the user                                     |
+| Moment                                                                         | Messages                                                                                             |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Connect                                                                        | `subscribed` with the current settings, then `notifications` with `reason: "connect"`, even if empty |
+| Every check interval (60 s by default; the user can pick 30 s, 1 min or 5 min) | `notifications` with `reason: "interval"`, only if the set has changed for this connection           |
+| After `subscribe`                                                              | `subscribed` and `notifications` with `reason: "subscribe"`, to every open tab of the user           |
+| After `ack`                                                                    | `notifications` with `reason: "ack"`, to every open tab of the user                                  |
 
 Editing a task does not push anything by itself: the change arrives with
 the next check.
@@ -633,8 +647,8 @@ the other provider, which is a separate account.
 ## Time zone
 
 "Today" (overdue tasks, due soon, due date filters and WebSocket
-notifications) is calculated in the server's time zone. Set `TZ` in `backend/.env` (for example
-`Europe/Kyiv`) to use another one.
+notifications) is calculated in the server's time zone. Set `TZ` in
+`backend/.env` (for example `Europe/Kyiv`) to use another one.
 
 ## Docker
 
@@ -642,4 +656,100 @@ Not provided: Docker is not available on the development machine.
 
 ## Development with Claude Code
 
-_Coming at the end of the project._
+The whole project was built with Claude Code in VS Code, in small steps
+that were reviewed one by one. Everything Claude Code worked with is in the
+repository, so the setup can be inspected and reused.
+
+### Documents that drove the work
+
+| File                                            | Role                                                                                                                 |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `docs/requirements.md`                          | The original task, verbatim; acceptance is based on it                                                               |
+| `docs/spec.md`                                  | Stack, data model, API, WebSocket protocol and every decision the task leaves open; written before code              |
+| `docs/plans/00-architecture.md`                 | Backend modules, frontend components and data flows                                                                  |
+| `docs/plans/F1-auth.md` … `F5-notifications.md` | One plan per feature: scope, files, endpoints, tests and the fixes after reviews                                     |
+| `docs/implementation-plan.md`                   | The step-by-step plan, now the history: every step with its date and `Actual:` notes where the work went differently |
+
+### Workflow
+
+- Claude worked through `docs/implementation-plan.md` one step at a time:
+  it did a step, stopped, reported and waited for review. A step was
+  checked off only after approval.
+- Before any code, Claude compared the spec with the task in plan mode,
+  looked for gaps and contradictions and proposed the architecture.
+- Each feature went through the same cycle: `/clear` → `/feature F<n>` →
+  feature plan approved → backend → frontend → tests → security review →
+  manual check in the browser → README → requirements audit → commit.
+- When a change contradicted the spec, Claude stopped and asked, and the
+  spec was updated together with the code.
+- While the code was written, Claude added temporary review comments above
+  each function to make review easier; they were removed before
+  submission.
+- Commits made by Claude carry a `Co-Authored-By: Claude` trailer.
+
+### Claude Code setup in this repository
+
+- **`CLAUDE.md`:** commands, architecture, test conventions, project rules
+  and the definition of done. A private, git-ignored `CLAUDE.local.md`
+  holds personal preferences.
+- **Rules** (`.claude/rules/`) load only for matching paths: `backend.md`,
+  `frontend.md` (Angular 22 and Angular Material conventions),
+  `websocket.md` and `testing.md`.
+- **Permissions** (`.claude/settings.json`): the checks and read-only git
+  commands are allowed; `npm install`, Prisma migrations and `git push`
+  ask first; reading `.env`, force push, `git reset --hard` and `rm -rf`
+  are denied. After F2 the allow list was extended with
+  `/fewer-permission-prompts`.
+- **Hooks** (`.claude/hooks/`):
+
+  | Hook                  | Event                       | What it does                                                                                    |
+  | --------------------- | --------------------------- | ----------------------------------------------------------------------------------------------- |
+  | `protect-secrets.mjs` | `PreToolUse`                | Stops any tool from reading or printing `.env` files                                            |
+  | `format.mjs`          | `PostToolUse` (Edit, Write) | Formats the edited file with Prettier                                                           |
+  | `quick-check.mjs`     | `Stop`                      | Runs lint and typecheck when code changed; on failure Claude keeps working                      |
+  | `session-context.mjs` | `SessionStart`              | Prints the current part of the implementation plan, so a new session picks up at the right step |
+
+- **Subagents** (`.claude/agents/`):
+
+  | Agent                  | Role                                                                                            |
+  | ---------------------- | ----------------------------------------------------------------------------------------------- |
+  | `test-writer`          | Writes and runs backend unit and e2e tests (Vitest, supertest, a `ws` client)                   |
+  | `frontend-test-writer` | Writes and runs Angular unit tests (Vitest, TestBed, Material harnesses)                        |
+  | `security-reviewer`    | Read-only review of sign-in, sessions, authorization and the WebSocket                          |
+  | `requirements-auditor` | Read-only audit against the task and the spec: DONE, PARTIAL or MISSING, with evidence          |
+  | `ui-reviewer`          | Reviews the running app in Chrome through Playwright MCP at 375px and 1280px; cannot edit files |
+
+- **Skills** (`.claude/skills/`): `/feature` runs one feature through the
+  cycle above; `/check` runs lint, typecheck, tests and build and
+  summarizes the result; `/acceptance` audits the project against the
+  deliverables and the acceptance checklist of the task.
+- **MCP:** Playwright MCP (`.mcp.json`). The `ui-reviewer` agent signs in
+  with test sign-in (see "Test sign-in").
+
+### What the reviews and tests caught
+
+A few examples from the history in `docs/implementation-plan.md`:
+
+- **`security-reviewer`, F1:** after the database was recreated, an old
+  session cookie could open the account of a new user with the same id.
+  The guard now rejects tokens issued before the user was created. The
+  same review led to the `Origin` check against CSRF and to the backend
+  listening on `127.0.0.1` only.
+- **`security-reviewer`, F2:** the global validation pipe turned path ids
+  into numbers before they were checked, so `1e3` and `0x10` passed. Ids
+  are now checked as strings.
+- **`security-reviewer`, F5:** WebSocket messages and connections had no
+  limits. Each connection now handles its messages in a queue, with at
+  most 10 queued messages and 10 connections per user.
+- **`security-reviewer`, F7:** logout in one tab left the WebSocket open in
+  the other tabs, so a forgotten tab kept receiving notifications. Logout
+  now signs out every open tab.
+- **Tests written by the agents** found bugs in the code: a dialog error
+  text that did not update, and a notification panel that did not close.
+- **A check planned for implementation** showed that Prisma's `contains`
+  does not escape `%` and `_` in SQLite, so the substring search moved
+  into code.
+- **`ui-reviewer`** found that the first version had no narrow-screen
+  layout; F6 added it.
+- **`requirements-auditor`**, run before every feature commit, caught
+  differences between the code, the spec and this README.

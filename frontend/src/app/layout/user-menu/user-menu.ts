@@ -11,7 +11,6 @@ import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import type { AuthUser } from '@vk-todo/shared';
 import { AuthService } from '../../core/auth.service';
 
-// Аватар и имя пользователя в шапке, меню с Logout (spec 9.2).
 @Component({
   imports: [MatButton, MatIcon, MatMenu, MatMenuItem, MatMenuTrigger],
   selector: 'app-user-menu',
@@ -21,7 +20,6 @@ import { AuthService } from '../../core/auth.service';
 export class UserMenu {
   private readonly auth = inject(AuthService);
 
-  // Картинка аватара не загрузилась — вместо неё показываем иконку.
   readonly avatarFailed = signal(false);
 
   readonly user: Signal<AuthUser | null> = this.auth.user;

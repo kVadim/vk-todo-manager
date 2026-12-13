@@ -2,7 +2,6 @@
   display: block;
 }
 
-// Карточка входа по центру экрана на приглушённом фоне.
 .login-page {
   display: grid;
   place-items: center;
@@ -26,7 +25,6 @@
   text-align: center;
 }
 
-// Размер шрифта иконки равен её размеру в px.
 .login-page__logo {
   width: 48px;
   height: 48px;

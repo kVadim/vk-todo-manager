@@ -1,7 +1,6 @@
 import type { TaskPriority } from '@vk-todo/shared';
 import type { Task } from '../generated/prisma/client.js';
 
-// HIGH — первым. Неизвестное значение (в базе его быть не должно) — в конце.
 const PRIORITY_RANK: Record<TaskPriority, number> = {
   HIGH: 0,
   MEDIUM: 1,
@@ -9,10 +8,6 @@ const PRIORITY_RANK: Record<TaskPriority, number> = {
 };
 const UNKNOWN_RANK = 3;
 
-// Порядок задач (spec 7.4). Статус и приоритет хранятся строками, и по
-// алфавиту их порядок неверный, поэтому сортировка в коде, а не в запросе:
-// 1) сначала не DONE; 2) по сроку, без срока — в конце; 3) по приоритету,
-// HIGH первым; 4) по дате создания, при равенстве — по id.
 export function compareTasks(a: Task, b: Task): number {
   const done = Number(a.status === 'DONE') - Number(b.status === 'DONE');
   if (done !== 0) {
@@ -26,7 +21,6 @@ export function compareTasks(a: Task, b: Task): number {
     if (b.dueDate === null) {
       return -1;
     }
-    // YYYY-MM-DD правильно сравниваются как строки.
     return a.dueDate < b.dueDate ? -1 : 1;
   }
 

@@ -6,7 +6,7 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import type { AuthUser } from '@vk-todo/shared';
-import { AuthService } from './auth.service';
+import { AUTH_CHANNEL_NAME, AuthService, LOGOUT_MESSAGE } from './auth.service';
 import { SKIP_ERROR_HANDLING } from './http-context';
 
 const USER: AuthUser = {
@@ -17,11 +17,11 @@ const USER: AuthUser = {
   avatarUrl: null,
 };
 
-// Сервис текущего пользователя (spec 6): me, logout и сброс при ошибках.
 describe('AuthService', () => {
   let service: AuthService;
   let http: HttpTestingController;
   const navigateByUrl = vi.fn<Router['navigateByUrl']>();
+  let otherTab: BroadcastChannel;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -36,9 +36,13 @@ describe('AuthService', () => {
     navigateByUrl.mockReset();
     navigateByUrl.mockResolvedValue(true);
     TestBed.inject(Router).navigateByUrl = navigateByUrl;
+    otherTab = new BroadcastChannel(AUTH_CHANNEL_NAME);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    otherTab.close();
+    http.verify();
+  });
 
   it('sets the user when /api/auth/me responds with 200', async () => {
     const done = service.loadMe();
@@ -89,5 +93,30 @@ describe('AuthService', () => {
 
     expect(service.user()).toBeNull();
     expect(navigateByUrl).toHaveBeenCalledExactlyOnceWith('/login');
+  });
+
+  it('tells the other tabs to sign out after logout', async () => {
+    const received = new Promise<unknown>((resolve) => {
+      otherTab.onmessage = (event: MessageEvent) => resolve(event.data);
+    });
+
+    const done = service.logout();
+    http.expectOne('/api/auth/logout').flush(null);
+    await done;
+
+    await expect(received).resolves.toBe(LOGOUT_MESSAGE);
+  });
+
+  it('clears the user and goes to /login when another tab signs out', async () => {
+    const loaded = service.loadMe();
+    http.expectOne('/api/auth/me').flush(USER);
+    await loaded;
+
+    otherTab.postMessage(LOGOUT_MESSAGE);
+
+    await vi.waitFor(() =>
+      expect(navigateByUrl).toHaveBeenCalledExactlyOnceWith('/login'),
+    );
+    expect(service.user()).toBeNull();
   });
 });

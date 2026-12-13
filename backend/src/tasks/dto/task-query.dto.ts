@@ -11,12 +11,7 @@ import { MaxTextLength } from '../../common/max-text-length.js';
 import { trim } from '../../common/trim.js';
 import { DUE_FILTERS, TASK_PRIORITIES, TASK_STATUSES } from '../task-values.js';
 
-// Query-параметры GET /api/lists/:listId/tasks и GET /api/tasks (spec 7.4).
-// Все необязательные. Неверное или пустое значение, повтор параметра (он
-// приходит массивом) и неизвестный параметр дают 400 через глобальный
-// ValidationPipe.
 export class TaskQueryDto implements TaskQuery {
-  // Пустой после обрезки — без условия.
   @ApiPropertyOptional({
     maxLength: 200,
     description: 'Substring of the title or description, case-insensitive',

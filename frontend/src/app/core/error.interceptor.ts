@@ -14,11 +14,6 @@ import { INLINE_VALIDATION_ERRORS, SKIP_ERROR_HANDLING } from './http-context';
 
 const TOAST_DURATION_MS = 5000;
 
-// Общая обработка ошибок HTTP (spec 9.6): на 401 — переход на /login,
-// на остальные ошибки — toast с message из ответа. Ошибка в любом случае
-// уходит дальше: вызывающий код тоже может на неё отреагировать.
-// Ошибки 400 с details для запросов форм (INLINE_VALIDATION_ERRORS) форма
-// показывает у полей — toast для них не нужен, иначе ошибка видна дважды.
 export const errorInterceptor: HttpInterceptorFn = (request, next) => {
   if (request.context.get(SKIP_ERROR_HANDLING)) {
     return next(request);
@@ -32,15 +27,13 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse) {
         if (error.status === HttpStatusCode.Unauthorized) {
-          // Сессия истекла или пользователя больше нет: сначала забываем
-          // его, иначе guestGuard вернёт со страницы входа обратно.
           auth.clear();
           void router.navigateByUrl('/login');
         } else if (
           request.context.get(INLINE_VALIDATION_ERRORS) &&
           validationDetails(error)
         ) {
-          // Покажет форма.
+          // The form shows these errors next to its fields.
         } else {
           snackBar.open(errorMessage(error), 'Close', {
             duration: TOAST_DURATION_MS,
@@ -53,8 +46,6 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
   );
 };
 
-// Текст toast: message из ответа в формате spec 7.2, иначе общий текст.
-// Статус 0 — запрос не дошёл до сервера.
 function errorMessage(error: HttpErrorResponse): string {
   if (isApiError(error.error)) {
     return error.error.message;

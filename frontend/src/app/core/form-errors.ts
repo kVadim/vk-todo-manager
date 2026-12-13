@@ -3,8 +3,6 @@ import type { AbstractControl, FormGroup } from '@angular/forms';
 import type { ApiErrorDetail } from '@vk-todo/shared';
 import { isApiError } from './api-error';
 
-// Ошибки полей из ответа 400 VALIDATION_ERROR (spec 7.2) или null, если это
-// другая ошибка.
 export function validationDetails(error: unknown): ApiErrorDetail[] | null {
   const isValidation =
     error instanceof HttpErrorResponse &&
@@ -15,10 +13,6 @@ export function validationDetails(error: unknown): ApiErrorDetail[] | null {
   return isValidation ? (error.error.details ?? null) : null;
 }
 
-// Ставит ошибки сервера у полей формы (spec 9.3): ошибка `server` уйдёт
-// сама, как только пользователь изменит поле (валидаторы перезапишут
-// errors). Возвращает текст для ошибок, у которых нет поля в форме или
-// поле отключено (не показано), — его диалог показывает над кнопками.
 export function applyServerErrors(
   form: FormGroup,
   error: unknown,
@@ -42,8 +36,6 @@ export function applyServerErrors(
   return unmatched.length > 0 ? unmatched.join('. ') : null;
 }
 
-// Текст ошибки поля: сначала ошибка сервера, затем первая из известных
-// клиентских. Пустая строка — ошибки нет.
 export function errorText(
   control: AbstractControl,
   messages: Record<string, string>,

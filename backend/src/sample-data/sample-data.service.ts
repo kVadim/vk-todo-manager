@@ -12,7 +12,6 @@ interface SampleTask {
   description?: string;
   status: TaskStatus;
   priority: TaskPriority;
-  // Срок — через столько дней от сегодня; нет — задача без срока.
   dueInDays?: number;
 }
 
@@ -21,9 +20,6 @@ interface SampleList {
   tasks: SampleTask[];
 }
 
-// Тестовые данные (spec 7.3): сроки от сегодняшнего дня, чтобы сразу
-// работали фильтры и уведомления. 2 просроченные (не DONE), 1 на сегодня,
-// 2 в ближайшие три дня, 2 на неделе, остальные позже или без срока.
 const SAMPLE_LISTS: SampleList[] = [
   {
     name: 'Work',
@@ -101,14 +97,8 @@ const SAMPLE_LISTS: SampleList[] = [
 
 const CONFLICT_MESSAGE = 'Sample data can only be added when you have no lists';
 
-// POST /api/sample-data. Данные создаются через ListsService и
-// TasksService, чтобы не обходить проверки и заполнение searchText
-// (архитектура 2.1). Только если у пользователя ещё нет списков.
 @Injectable()
 export class SampleDataService {
-  // Пользователи, для которых данные сейчас создаются. Без этого два
-  // одновременных запроса оба видели бы «списков нет» и создавали данные
-  // дважды. Сервер — один процесс, поэтому хватает памяти.
   private readonly inProgress = new Set<number>();
 
   constructor(
@@ -118,8 +108,6 @@ export class SampleDataService {
     private readonly clock: Clock,
   ) {}
 
-  // Проверка и пометка идут до первого await, поэтому второй запрос
-  // увидит пометку первого.
   async create(userId: number): Promise<ListWithCounts[]> {
     if (this.inProgress.has(userId)) {
       throw new ConflictException(CONFLICT_MESSAGE);

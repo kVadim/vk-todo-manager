@@ -6,7 +6,6 @@ import {
 } from '../../core/notifications-socket';
 import { ConnectionStatus } from './connection-status';
 
-// Индикатор соединения (spec 9.2): подпись и иконка для каждого состояния.
 describe('ConnectionStatus', () => {
   const status = signal<Status>('connecting');
   let fixture: ComponentFixture<ConnectionStatus>;

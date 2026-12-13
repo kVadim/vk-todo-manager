@@ -6,8 +6,6 @@ import type { TaskList } from '@vk-todo/shared';
 import { ListsStore } from '../../../core/lists.store';
 import { HomePage } from './home-page';
 
-// Главная страница (spec 9.1): переход на первый список или пустое
-// состояние, ничего до загрузки списков.
 describe('HomePage', () => {
   const store = {
     lists: signal<TaskList[]>([]),

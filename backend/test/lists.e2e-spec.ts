@@ -17,9 +17,6 @@ const LIST_NOT_FOUND = {
   message: 'List not found',
 };
 
-// Списки (F2): создание, чтение, переименование, удаление, валидация,
-// доступ только владельцу и каскад при удалении пользователя
-// (spec 5, 7.3, 10.1).
 describe('Lists (e2e)', () => {
   let app: INestApplication;
 
@@ -63,7 +60,6 @@ describe('Lists (e2e)', () => {
     details: [{ field, message }],
   });
 
-  // Обязательный тест spec 10.1 (часть про список).
   describe('create and read', () => {
     it('creates a list with a trimmed name and returns it in GET', async () => {
       const { cookie } = await createSession(app);
@@ -89,7 +85,6 @@ describe('Lists (e2e)', () => {
       const second = await createList(cookie, 'Apple');
       const third = await createList(cookie, 'Middle');
 
-      // Порядок по id, а не по алфавиту.
       expect(await getLists(cookie)).toEqual([first, second, third]);
     });
   });
@@ -208,8 +203,6 @@ describe('Lists (e2e)', () => {
       expect(await getLists(cookie)).toEqual([list]);
     });
 
-    // Кроме явно неверных — записи, которые Number() понял бы как число:
-    // принимается только десятичная запись без знака и ведущих нулей.
     it.each([
       'abc',
       '0',
@@ -257,8 +250,6 @@ describe('Lists (e2e)', () => {
     });
   });
 
-  // Доступ к чужим данным (spec 10.1, часть про списки): чужой список даёт
-  // 404, а не 403, и не виден в выдаче.
   describe('access to another user data', () => {
     it("gives B 404 on A's list and leaves it unchanged", async () => {
       const a = await createSession(app);
@@ -284,7 +275,6 @@ describe('Lists (e2e)', () => {
       expect(await getLists(a.cookie)).toEqual([list]);
     });
 
-    // Владельца и id нельзя передать в теле: лишние поля — 400.
     it.each(['userId', 'id'])(
       'rejects %s in the body and creates nothing',
       async (field) => {
@@ -304,8 +294,6 @@ describe('Lists (e2e)', () => {
     );
   });
 
-  // Проверка Origin (spec 7.1): изменяющие запросы с чужого адреса — 403
-  // даже с действующей cookie, список не меняется.
   describe('cross-origin requests', () => {
     it('rejects POST, PATCH and DELETE from another origin', async () => {
       const { cookie } = await createSession(app);
@@ -346,7 +334,6 @@ describe('Lists (e2e)', () => {
 
       await prisma.user.delete({ where: { id: user.id } });
 
-      // Список удалён из базы, чужой список остался.
       expect(
         await prisma.list.findUnique({ where: { id: list.id } }),
       ).toBeNull();

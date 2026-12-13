@@ -1,228 +1,228 @@
-# Personal To-Do Manager — спецификация
+# Personal To-Do Manager — specification
 
-Требования к приложению, стек и принятые решения. Пошаговый план и история работы — в [implementation-plan.md](implementation-plan.md).
+Application requirements, stack and decisions. The step-by-step plan and the history of the work are in [implementation-plan.md](implementation-plan.md).
 
-- **Источник требований** — исходное задание в [requirements.md](requirements.md). Работу принимают по нему. Если spec с ним расходится, прав оригинал, а spec нужно исправить.
-- **Spec добавляет** то, чего в задании нет: стек, структуру, модель данных, API, протокол WebSocket и решения, которые задание оставляет разработчику.
-- Версии пакетов проверены по npm 21.11.2026.
-
----
-
-## 1. Продукт
-
-**Сценарий.** Пользователь ведёт личные задачи в нескольких проектах: планирует их, задаёт приоритеты и сроки и быстро видит, что требует внимания сегодня и на этой неделе.
-
-**Основные правила**
-
-- Много пользователей, каждый видит только свои данные.
-- Никакого совместного доступа: ни приглашений, ни публичных ссылок, ни общих списков.
-- Вход только через SSO: Google и GitHub.
-- Приложение запускается локально по README.
-
-**В MVP входит**
-
-- вход через Google и GitHub, выход, вход сохраняется после обновления страницы;
-- списки (проекты): создание, переименование, удаление;
-- задачи: создание, редактирование, удаление, быстрая смена статуса;
-- поиск и фильтры по статусу, приоритету и сроку — внутри списка и по всем спискам сразу («All tasks»);
-- уведомления по WebSocket о просроченных задачах и задачах с близким сроком;
-- тестовые данные по кнопке;
-- автотесты, README, описание API в Swagger.
-
-**Не входит**
-
-- совместный доступ и связывание аккаунтов: один человек, вошедший через Google и через GitHub, — это два разных аккаунта;
-- тёмная тема и локализация: интерфейс только светлый и на английском;
-- Docker: на машине разработчика его нет, в README это отмечено;
-- деплой, перенос задачи в другой список, подзадачи, вложения, сортировка перетаскиванием, пагинация.
+- **Source of requirements**: the original task in [requirements.md](requirements.md). The work is accepted against it. If the spec disagrees with it, the original is right and the spec must be fixed.
+- **The spec adds** what the task does not contain: the stack, the structure, the data model, the API, the WebSocket protocol and the decisions the task leaves to the developer.
+- Package versions were checked against npm on 2026-11-21.
 
 ---
 
-## 2. Стек
+## 1. Product
 
-| Слой | Технология | Версия |
+**Scenario.** A user keeps personal tasks in several projects: plans them, sets priorities and due dates, and quickly sees what needs attention today and this week.
+
+**Main rules**
+
+- Many users; each sees only their own data.
+- No sharing: no invitations, no public links, no shared lists.
+- Sign-in only through SSO: Google and GitHub.
+- The app runs locally following the README.
+
+**MVP includes**
+
+- sign-in with Google and GitHub, sign-out, the session survives a page reload;
+- lists (projects): create, rename, delete;
+- tasks: create, edit, delete, quick status change;
+- search and filters by status, priority and due date, within a list and across all lists at once ("All tasks");
+- WebSocket notifications about overdue tasks and tasks due soon;
+- sample data on a button press;
+- automated tests, README, API description in Swagger.
+
+**Not included**
+
+- sharing and account linking: one person signed in through Google and through GitHub has two different accounts;
+- dark theme and localization: the UI is light only and in English;
+- Docker: the developer's machine does not have it, and the README says so;
+- deployment, moving a task to another list, subtasks, attachments, drag-and-drop sorting, pagination.
+
+---
+
+## 2. Stack
+
+| Layer | Technology | Version |
 |---|---|---|
-| Среда | Node.js 22 LTS, npm workspaces | ≥ 22.22.3 |
-| Фронтенд | Angular: standalone-компоненты, без Zone.js, сигналы | 22.3 |
-| UI-библиотека | Angular Material (Material 3), `@angular/cdk`, иконки Material Icons (пакет `material-icons`) | 22.3 |
-| Стили | SCSS по BEM, системные токены Material (`--mat-sys-*`) | — |
-| Бэкенд | NestJS, ESM-шаблон Nest CLI 12 | 12.6 |
-| WebSocket | `@nestjs/websockets` + `@nestjs/platform-ws` (`WsAdapter`): обычный WebSocket, не Socket.IO | 12.6 |
-| Валидация | `class-validator`, `class-transformer`, глобальный `ValidationPipe` | — |
-| Описание API | `@nestjs/swagger`, Swagger UI на `/api/docs` | — |
-| БД | SQLite, файл в папке бэкенда | — |
+| Runtime | Node.js 22 LTS, npm workspaces | ≥ 22.22.3 |
+| Frontend | Angular: standalone components, no Zone.js, signals | 22.3 |
+| UI library | Angular Material (Material 3), `@angular/cdk`, Material Icons (the `material-icons` package) | 22.3 |
+| Styles | SCSS with BEM, Material system tokens (`--mat-sys-*`) | — |
+| Backend | NestJS, the Nest CLI 12 ESM template | 12.6 |
+| WebSocket | `@nestjs/websockets` + `@nestjs/platform-ws` (`WsAdapter`): plain WebSocket, not Socket.IO | 12.6 |
+| Validation | `class-validator`, `class-transformer`, global `ValidationPipe` | — |
+| API description | `@nestjs/swagger`, Swagger UI at `/api/docs` | — |
+| Database | SQLite, a file in the backend folder | — |
 | ORM | Prisma + `@prisma/adapter-better-sqlite3` | 7.10 |
-| Вход | `@nestjs/passport`, `passport-google-oauth20` (OAuth 2.0 со scopes OpenID Connect), `passport-github2`, `@nestjs/jwt` | — |
-| Тесты бэкенда | Vitest (из ESM-шаблона Nest CLI), `supertest`, клиент `ws` | 5.1 |
-| Тесты фронтенда | Vitest (по умолчанию в Angular CLI) | — |
-| Качество кода | Бэкенд — oxlint из шаблона Nest (с проверкой по типам); фронтенд — ESLint (angular-eslint); Prettier — один конфиг на весь репозиторий | — |
+| Sign-in | `@nestjs/passport`, `passport-google-oauth20` (OAuth 2.0 with OpenID Connect scopes), `passport-github2`, `@nestjs/jwt` | — |
+| Backend tests | Vitest (from the Nest CLI ESM template), `supertest`, the `ws` client | 5.1 |
+| Frontend tests | Vitest (the Angular CLI default) | — |
+| Code quality | Backend: oxlint from the Nest template (with type-aware checks); frontend: ESLint (angular-eslint); Prettier: one config for the whole repository | — |
 
-**Почему NestJS.** TypeScript на всём проекте. Устройство как у Angular: модули, DI, декораторы, guards, pipes. Один набор инструментов и общие типы для фронтенда и бэкенда.
+**Why NestJS.** TypeScript across the whole project. It is structured like Angular: modules, DI, decorators, guards, pipes. One set of tools and shared types for the frontend and the backend.
 
-**Важно**
+**Important**
 
-- **Node.js 22, не ниже 22.22.3.** Angular CLI 22 требует `^22.22.3 || ^24.15.0 || >=26`. Разработка идёт на последней 22 (22.23.5): она подходит и другим проектам разработчика на Node 22, переключать версии не нужно. В `.nvmrc` — `22`, в `engines` корневого `package.json` — `^22.22.3 || ^24.15.0`, чтобы проверяющий мог запустить проект и на Node 24.
-- **Prisma строго 7.x.** Тег `latest` в npm сейчас указывает на `8.0.0-rc.34`. Ставить `prisma@7` и `@prisma/client@7`.
-- **TypeScript `~6.0`.** Angular 22.3 требует `>=6.0 <6.1`, а тег `latest` в npm — уже 7.x. Версия зафиксирована во всех частях.
-- **Vitest 5 в обеих частях.** Шаблон Nest 12 ставит Vitest 4.1, но npm 10 (идёт с Node 22) падает на его peer-зависимостях с ошибкой `Cannot read properties of null (reading 'edgesOut')`. Vitest 5 ставится без ошибок, Angular 22.3 его поддерживает.
-- **Angular Material, а не PrimeNG.** С версии 22 PrimeNG, его темы `@primeuix/themes` 3.x и PrimeIcons 8.x распространяются по коммерческой лицензии PrimeUI: нужен лицензионный ключ, даже бесплатный Community, с ежегодным продлением. PrimeNG 21 ещё под MIT, но работает только с Angular 21. Angular Material — MIT, от команды Angular, версии совпадают с Angular. `@angular/cdk` ставится той же версии, что и `@angular/material`.
-- **Иконки — локально.** Шрифт Material Icons из npm-пакета `material-icons` (Apache-2.0) попадает в сборку, приложению не нужен доступ к Google Fonts. Шрифт текста — системный (`system-ui`).
-- **`better-sqlite3` — нативный модуль.** npm скачивает его готовую сборку. Если она не скачается (например, из-за прокси), понадобятся Visual Studio Build Tools. Проверить на шаге F0.
+- **Node.js 22, at least 22.22.3.** Angular CLI 22 requires `^22.22.3 || ^24.15.0 || >=26`. Development runs on the latest 22 (22.23.5): it also suits the developer's other Node 22 projects, so there is no need to switch versions. `.nvmrc` says `22`, and `engines` in the root `package.json` says `^22.22.3 || ^24.15.0`, so a reviewer can also run the project on Node 24.
+- **Prisma strictly 7.x.** The npm `latest` tag currently points to `8.0.0-rc.34`. Install `prisma@7` and `@prisma/client@7`.
+- **TypeScript `~6.0`.** Angular 22.3 requires `>=6.0 <6.1`, while the npm `latest` tag is already 7.x. The version is pinned in every part.
+- **Vitest 5 in both apps.** The Nest 12 template installs Vitest 4.1, but npm 10 (shipped with Node 22) fails on its peer dependencies with the error `Cannot read properties of null (reading 'edgesOut')`. Vitest 5 installs without errors, and Angular 22.3 supports it.
+- **Angular Material, not PrimeNG.** From version 22, PrimeNG, its `@primeuix/themes` 3.x themes and PrimeIcons 8.x are distributed under the commercial PrimeUI license: a license key is needed, even the free Community one, renewed every year. PrimeNG 21 is still MIT but works only with Angular 21. Angular Material is MIT, made by the Angular team, with versions matching Angular. `@angular/cdk` is installed in the same version as `@angular/material`.
+- **Icons are local.** The Material Icons font from the `material-icons` npm package (Apache-2.0) goes into the build, so the app needs no access to Google Fonts. The text font is the system one (`system-ui`).
+- **`better-sqlite3` is a native module.** npm downloads a prebuilt binary. If it fails to download (for example, behind a proxy), Visual Studio Build Tools are needed. To be checked in F0.
 
 ---
 
-## 3. Структура репозитория
+## 3. Repository structure
 
 ```
 vk-todo-manager/
-├── package.json        npm workspaces и общие скрипты
+├── package.json        npm workspaces and shared scripts
 ├── .nvmrc              22
-├── frontend/           Angular, dev-сервер :4200
+├── frontend/           Angular, dev server :4200
 ├── backend/            NestJS, :3000
-│   ├── prisma/         schema.prisma и миграции
-│   ├── .env            секреты, в .gitignore
+│   ├── prisma/         schema.prisma and migrations
+│   ├── .env            secrets, git-ignored
 │   └── .env.example
-├── shared/             общие TypeScript-типы: DTO и сообщения WebSocket, только типы
+├── shared/             shared TypeScript types: DTOs and WebSocket messages, types only
 └── docs/               requirements.md, spec.md, implementation-plan.md, plans/
 ```
 
-Файл базы SQLite — в `.gitignore`.
+The SQLite database file is git-ignored.
 
-**Команды из корня**
+**Commands from the root**
 
-| Команда | Что делает |
+| Command | What it does |
 |---|---|
-| `npm install` | Ставит зависимости всех частей |
-| `npm run db:migrate` | Создаёт или обновляет базу по миграциям |
-| `npm run dev` | Запускает бэкенд в режиме watch и фронтенд одновременно |
-| `npm run test` | Тесты бэкенда и фронтенда |
-| `npm run lint` | ESLint по всему проекту |
-| `npm run typecheck` | Проверка типов обеих частей |
-| `npm run build` | Сборка обеих частей |
+| `npm install` | Installs the dependencies of all parts |
+| `npm run db:migrate` | Creates or updates the database from the migrations |
+| `npm run dev` | Runs the backend in watch mode and the frontend at the same time |
+| `npm run test` | Backend and frontend tests |
+| `npm run lint` | ESLint over the whole project |
+| `npm run typecheck` | Type checking of both apps |
+| `npm run build` | Builds both apps |
 
-Dev-сервер Angular проксирует `/api` и `/ws` (с `ws: true`) на `http://127.0.0.1:3000`. Для браузера всё приложение живёт на `http://localhost:4200`: cookie общая, CORS не нужен. Бэкенд слушает только `127.0.0.1`: из локальной сети он не виден.
+The Angular dev server proxies `/api` and `/ws` (with `ws: true`) to `http://127.0.0.1:3000`. For the browser the whole app lives at `http://localhost:4200`: the cookie is shared and no CORS is needed. The backend listens on `127.0.0.1` only, so it is not visible from the local network. The dev server adds the headers `Content-Security-Policy: frame-ancestors 'none'` (the app cannot be shown in a frame on another site) and `X-Content-Type-Options: nosniff`; the backend does not send `X-Powered-By`.
 
 ---
 
-## 4. Ключевые решения
+## 4. Key decisions
 
-| # | Вопрос | Решение | Почему |
+| # | Question | Decision | Why |
 |---|---|---|---|
-| 1 | Бэкенд | NestJS | См. раздел 2 |
-| 2 | База | SQLite, без Docker | Ничего не нужно устанавливать |
-| 3 | Сессия | JWT в HttpOnly-cookie, серверных сессий нет | Вход не сбрасывается при перезапуске сервера в режиме watch; cookie уходит и с HTTP-запросами, и при подключении WebSocket |
-| 4 | Удаление списка | Каскадно удаляет его задачи. Перед удалением UI спрашивает подтверждение и показывает число задач | Меньше шагов для пользователя. Задание допускает оба варианта |
-| 5 | Чужой ресурс | 404, как будто его нет | Не раскрывает, что такой id существует |
-| 6 | Срок задачи | Необязательный, только дата `YYYY-MM-DD` без времени | Не у каждой задачи есть срок. Дата без времени не сдвигается из-за часовых поясов |
-| 7 | «Сегодня» | По часовому поясу сервера; переменная `TZ` может его задать | Приложение запускается локально, сервер и браузер в одном поясе |
-| 8 | Сообщения клиент → сервер | Оба: `subscribe` (настройки уведомлений) и `ack` (прочитано) | `subscribe` меняет, что и как часто присылает сервер; `ack` убирает уведомление навсегда |
-| 9 | Интервал проверки | 60 секунд по умолчанию, пользователь выбирает 30 с, 1 мин или 5 мин | Задание оставляет выбор разработчику |
-| 10 | Тестовые данные | `POST /api/sample-data` и кнопка в пустом состоянии | Проверяющему не нужны отдельные скрипты |
-| 11 | Поиск и фильтры | Внутри выбранного списка или по всем спискам в виде «All tasks». Поиск без учёта регистра, в том числе для кириллицы | В списке — работа с одним проектом. «All tasks» отвечает на вопрос из сценария задания: что требует внимания сегодня и на этой неделе во всех проектах. Регистр — см. 7.4 |
-| 12 | Тема и язык | Только светлая тема, интерфейс на английском | Язык задания, меньше работы |
-| 13 | Docker | Не делаем. В README отмечено, что на машине разработчика Docker недоступен | Разрешено заданием |
+| 1 | Backend | NestJS | See section 2 |
+| 2 | Database | SQLite, no Docker | Nothing to install |
+| 3 | Session | JWT in an HttpOnly cookie, no server-side sessions | The session is not lost when the server restarts in watch mode; the cookie goes both with HTTP requests and with the WebSocket upgrade |
+| 4 | Deleting a list | Deletes its tasks in a cascade. Before deleting, the UI asks for confirmation and shows the number of tasks | Fewer steps for the user. The task allows either option |
+| 5 | Another user's resource | 404, as if it did not exist | Does not reveal that such an id exists |
+| 6 | Task due date | Optional, a date only, `YYYY-MM-DD`, no time | Not every task has a due date. A date without time does not shift across time zones |
+| 7 | "Today" | In the server's time zone; the `TZ` variable can set it | The app runs locally, the server and the browser are in the same time zone |
+| 8 | Client → server messages | Both: `subscribe` (notification settings) and `ack` (read) | `subscribe` changes what the server sends and how often; `ack` removes a notification for good |
+| 9 | Check interval | 60 seconds by default; the user picks 30 s, 1 min or 5 min | The task leaves the choice to the developer |
+| 10 | Sample data | `POST /api/sample-data` and a button in the empty state | A reviewer needs no separate scripts |
+| 11 | Search and filters | Within the selected list or across all lists as "All tasks". Case-insensitive search, Cyrillic included | A list is for working on one project. "All tasks" answers the question from the task's scenario: what needs attention today and this week across all projects. Case: see 7.4 |
+| 12 | Theme and language | Light theme only, English UI | The language of the task, less work |
+| 13 | Docker | Not provided. The README notes that Docker is not available on the developer's machine | Allowed by the task |
 
 ---
 
-## 5. Модель данных
+## 5. Data model
 
-Prisma и SQLite. Все id — автоинкрементные целые числа. Во всех таблицах есть `createdAt` и `updatedAt`.
+Prisma and SQLite. All ids are auto-incremented integers. Every table has `createdAt` and `updatedAt`.
 
 **User**
 
-| Поле | Тип | Правила |
+| Field | Type | Rules |
 |---|---|---|
-| `id` | Int | Первичный ключ |
-| `provider` | String | `google` или `github` |
-| `providerUserId` | String | id у провайдера: `sub` у Google, `id` у GitHub |
-| `email` | String? | Если провайдер его отдал |
+| `id` | Int | Primary key |
+| `provider` | String | `google` or `github` |
+| `providerUserId` | String | The provider's id: `sub` for Google, `id` for GitHub |
+| `email` | String? | If the provider returned it |
 | `displayName` | String | — |
 | `avatarUrl` | String? | — |
-| `notifyOverdue` | Boolean | По умолчанию `true` |
-| `notifyDueSoon` | Boolean | По умолчанию `true` |
-| `notifyIntervalSec` | Int | 30, 60 или 300, по умолчанию 60 |
+| `notifyOverdue` | Boolean | `true` by default |
+| `notifyDueSoon` | Boolean | `true` by default |
+| `notifyIntervalSec` | Int | 30, 60 or 300, 60 by default |
 
-Уникальная пара — (`provider`, `providerUserId`). Email не уникален и для идентификации не используется: GitHub может его не отдать.
+The unique pair is (`provider`, `providerUserId`). The email is not unique and is not used for identification: GitHub may not return it.
 
 **List**
 
-| Поле | Тип | Правила |
+| Field | Type | Rules |
 |---|---|---|
-| `id` | Int | Первичный ключ |
-| `userId` | Int | Ссылка на User, каскадное удаление |
-| `name` | String | 1–100 символов после обрезки пробелов |
+| `id` | Int | Primary key |
+| `userId` | Int | Reference to User, cascade delete |
+| `name` | String | 1–100 characters after trimming whitespace |
 
 **Task**
 
-| Поле | Тип | Правила |
+| Field | Type | Rules |
 |---|---|---|
-| `id` | Int | Первичный ключ |
-| `listId` | Int | Ссылка на List, каскадное удаление |
-| `userId` | Int | Ссылка на User. Дублирует владельца списка, чтобы каждый запрос фильтровался по `userId` напрямую |
-| `title` | String | 1–200 символов после обрезки пробелов |
-| `description` | String | До 5000 символов, по умолчанию пустая строка |
-| `status` | String | `TODO`, `IN_PROGRESS` или `DONE`, по умолчанию `TODO` |
-| `priority` | String | `LOW`, `MEDIUM` или `HIGH`, по умолчанию `MEDIUM` |
+| `id` | Int | Primary key |
+| `listId` | Int | Reference to List, cascade delete |
+| `userId` | Int | Reference to User. Duplicates the list owner so every query filters by `userId` directly |
+| `title` | String | 1–200 characters after trimming whitespace |
+| `description` | String | Up to 5000 characters, an empty string by default |
+| `status` | String | `TODO`, `IN_PROGRESS` or `DONE`, `TODO` by default |
+| `priority` | String | `LOW`, `MEDIUM` or `HIGH`, `MEDIUM` by default |
 | `dueDate` | String? | `YYYY-MM-DD` |
-| `searchText` | String | `title` и `description` в нижнем регистре (`toLowerCase()`: результат не зависит от локали машины). Сервис заполняет поле при каждом создании и изменении задачи. Поле есть с первой миграции `Task` (F3): SQLite `lower()` переводит в нижний регистр только латиницу, поэтому заполнять его SQL-миграцией нельзя |
+| `searchText` | String | `title` and `description` in lower case (`toLowerCase()`: the result does not depend on the machine's locale). The service fills the field on every task create and update. The field exists from the first `Task` migration (F3): SQLite `lower()` lowercases only Latin letters, so it cannot be filled by an SQL migration |
 
-Индексы: (`userId`, `listId`) и (`userId`, `dueDate`). Статус и приоритет хранятся строками и проверяются в DTO, поэтому схема не зависит от поддержки enum в SQLite. Даты в формате `YYYY-MM-DD` правильно сравниваются как строки.
+Indexes: (`userId`, `listId`) and (`userId`, `dueDate`). Status and priority are stored as strings and validated in DTOs, so the schema does not depend on enum support in SQLite. Dates in the `YYYY-MM-DD` format compare correctly as strings.
 
-Длина `name`, `title` и `description` считается в единицах UTF-16 (`String.length`), как в формах фронтенда: эмодзи обычно занимает две. Иначе через API можно было бы сохранить текст, который форма потом не пропустит.
+The length of `name`, `title` and `description` is counted in UTF-16 units (`String.length`), as in the frontend forms: an emoji usually takes two. Otherwise the API could save a text that the form would later reject.
 
-**NotificationAck** — прочитанные уведомления
+**NotificationAck**: read notifications
 
-| Поле | Тип | Правила |
+| Field | Type | Rules |
 |---|---|---|
-| `id` | Int | Первичный ключ |
-| `userId` | Int | Ссылка на User, каскадное удаление |
-| `taskId` | Int | Ссылка на Task, каскадное удаление |
-| `type` | String | `overdue` или `due_soon` |
-| `dueDate` | String | Срок задачи на момент уведомления |
+| `id` | Int | Primary key |
+| `userId` | Int | Reference to User, cascade delete |
+| `taskId` | Int | Reference to Task, cascade delete |
+| `type` | String | `overdue` or `due_soon` |
+| `dueDate` | String | The task's due date at the time of the notification |
 
-Уникальная комбинация — (`userId`, `taskId`, `type`, `dueDate`).
+The unique combination is (`userId`, `taskId`, `type`, `dueDate`).
 
 ---
 
-## 6. Аутентификация
+## 6. Authentication
 
-**Вход**
+**Sign-in**
 
-1. Кнопки «Continue with Google» и «Continue with GitHub» — обычные ссылки на `/api/auth/google` и `/api/auth/github`, браузер переходит по ним целиком.
-2. Бэкенд перенаправляет пользователя к провайдеру. Параметр `state` хранится в короткоживущей подписанной HttpOnly-cookie и проверяется на callback (защита от CSRF). Для Google дополнительно используется PKCE, его `code_verifier` хранится в той же cookie. Passport по умолчанию держит `state` и PKCE в серверной сессии (`req.session`), которой у нас нет, поэтому стратегиям передаётся своё хранилище на этой cookie (опция `store`).
-   - Cookie `todo_oauth_<provider>`, своя у каждого провайдера: вход в двух вкладках не мешает друг другу.
-   - Значение — JWT (HS256, `JWT_SECRET`) с `state` и `code_verifier`, срок 10 минут. Флаги как у cookie сессии, но `Path=/api/auth`.
-   - Callback удаляет cookie при любом исходе: она одноразовая.
-3. Callback `/api/auth/<provider>/callback` находит пользователя по паре (`provider`, `providerUserId`) или создаёт нового. Профиль обновляется при каждом входе.
-4. Бэкенд ставит cookie сессии и перенаправляет на `FRONTEND_URL`.
-5. При ошибке или отказе пользователя — перенаправление на `/login?error=oauth_failed`, страница входа показывает сообщение.
+1. The "Continue with Google" and "Continue with GitHub" buttons are plain links to `/api/auth/google` and `/api/auth/github`; the browser follows them as full page navigations.
+2. The backend redirects the user to the provider. The `state` parameter is kept in a short-lived signed HttpOnly cookie and checked on the callback (CSRF protection). Google also uses PKCE, and its `code_verifier` is kept in the same cookie. By default Passport keeps `state` and PKCE in a server-side session (`req.session`), which we do not have, so the strategies get a custom store on this cookie (the `store` option).
+   - The cookie is `todo_oauth_<provider>`, one per provider: signing in from two tabs does not interfere.
+   - The value is a JWT (HS256, `JWT_SECRET`) with `state` and `code_verifier`, valid for 10 minutes. The flags are those of the session cookie, but with `Path=/api/auth`.
+   - The callback clears the cookie whatever the outcome: it is single-use.
+3. The callback `/api/auth/<provider>/callback` finds the user by the pair (`provider`, `providerUserId`) or creates a new one. The profile is updated on every sign-in.
+4. The backend sets the session cookie and redirects to `FRONTEND_URL`.
+5. On an error or if the user declines, a redirect to `/login?error=oauth_failed`; the sign-in page shows a message.
 
 | | Google | GitHub |
 |---|---|---|
-| Протокол | OAuth 2.0 со scopes OpenID Connect `openid email profile` через `passport-google-oauth20`; профиль из userinfo, идентификатор — `sub` | OAuth 2.0, scopes `read:user user:email` |
-| `providerUserId` | `sub` | `id`, строкой |
-| `email` | `email` | Основной подтверждённый адрес из `GET /user/emails`, может отсутствовать |
-| `displayName` | `name`, если пусто — `email`, если нет и его — `Google user` | `name`, если пусто — `login` |
+| Protocol | OAuth 2.0 with the OpenID Connect scopes `openid email profile` through `passport-google-oauth20`; the profile comes from userinfo, the identifier is `sub` | OAuth 2.0, scopes `read:user user:email` |
+| `providerUserId` | `sub` | `id`, as a string |
+| `email` | `email` | The primary verified address from `GET /user/emails`, may be absent |
+| `displayName` | `name`; if empty, `email`; if that is missing too, `Google user` | `name`; if empty, `login` |
 | `avatarUrl` | `picture` | `avatar_url` |
 
-**Cookie сессии**
+**Session cookie**
 
-- Имя `todo_session`. Значение — JWT (HS256, `JWT_SECRET`) с payload `{ "sub": <userId> }`, срок 7 дней.
-- Флаги: `HttpOnly`, `SameSite=Lax`, `Path=/`, а при `NODE_ENV=production` ещё и `Secure`.
-- `Max-Age` — 7 дней, как срок JWT: вход сохраняется и после закрытия браузера.
-- Именно `Lax`, а не `Strict`: при `Strict` cookie с `state` не придёт на callback после перехода с сайта провайдера.
+- Name `todo_session`. The value is a JWT (HS256, `JWT_SECRET`) with the payload `{ "sub": <userId> }`, valid for 7 days.
+- Flags: `HttpOnly`, `SameSite=Lax`, `Path=/`, plus `Secure` with `NODE_ENV=production`.
+- `Max-Age` is 7 days, the same as the JWT lifetime: the session survives closing the browser.
+- `Lax` and not `Strict`: with `Strict` the cookie with `state` would not reach the callback after the redirect from the provider's site.
 
-**Эндпоинты**
+**Endpoints**
 
-| Метод | Путь | Назначение |
+| Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/auth/google`, `/api/auth/github` | Начать вход |
-| GET | `/api/auth/google/callback`, `/api/auth/github/callback` | Завершить вход |
-| GET | `/api/auth/me` | Текущий пользователь или 401 |
-| POST | `/api/auth/logout` | Удалить cookie, ответ 204 |
-| POST | `/api/auth/test-login` | Только для разработки, см. ниже |
+| GET | `/api/auth/google`, `/api/auth/github` | Start sign-in |
+| GET | `/api/auth/google/callback`, `/api/auth/github/callback` | Finish sign-in |
+| GET | `/api/auth/me` | The current user or 401 |
+| POST | `/api/auth/logout` | Clear the cookie, response 204 |
+| POST | `/api/auth/test-login` | Development only, see below |
 
-Ответ `/api/auth/me`:
+The `/api/auth/me` response:
 
 ```json
 {
@@ -234,36 +234,36 @@ Prisma и SQLite. Все id — автоинкрементные целые чи
 }
 ```
 
-Настроек уведомлений в ответе нет: клиент получает их по WebSocket сообщением `subscribed` сразу после подключения (8.3, 8.4). Это единственный источник, потому что и меняются настройки только через WebSocket; второй источник устаревал бы, если их поменяли в другой вкладке (решение F5).
+The response has no notification settings: the client gets them over the WebSocket as a `subscribed` message right after connecting (8.3, 8.4). This is the only source, because the settings also change only over the WebSocket; a second source would go stale if they were changed in another tab (an F5 decision).
 
-**Вход после обновления страницы.** При старте фронтенд вызывает `/api/auth/me` через `provideAppInitializer`. Ответ 200 — пользователь вошёл, 401 — показываем `/login`.
+**Session after a page reload.** On startup the frontend calls `/api/auth/me` through `provideAppInitializer`. A 200 response means the user is signed in; a 401 means we show `/login`.
 
-**Тестовый вход.** `POST /api/auth/test-login` с телом `{ "provider", "providerUserId", "displayName", "email"? }` создаёт пользователя и ставит cookie так же, как настоящий callback. Ответ 200 — тот же объект, что у `/api/auth/me`.
+**Test login.** `POST /api/auth/test-login` with the body `{ "provider", "providerUserId", "displayName", "email"? }` creates the user and sets the cookie the same way as the real callback. The response is 200 with the same object as `/api/auth/me`.
 
-- Эндпоинт регистрируется, только если `AUTH_TEST_LOGIN=true` и `NODE_ENV` не равен `production`. В остальных случаях его нет, ответ 404. Если он включён, бэкенд пишет предупреждение в лог при старте.
-- `providerUserId` должен начинаться с `test-`, иначе 400. У настоящих пользователей Google и GitHub id числовые, поэтому тестовый вход не откроет чужой аккаунт.
-- Он нужен, чтобы проверять UI в браузере через Playwright. Обязательный тест SSO его не использует (см. раздел 10).
+- The endpoint is registered only if `AUTH_TEST_LOGIN=true` and `NODE_ENV` is not `production`. Otherwise it does not exist, response 404. When it is on, the backend logs a warning at startup.
+- `providerUserId` must start with `test-`, otherwise 400. Real Google and GitHub users have numeric ids, so test login cannot open someone else's account.
+- It is needed to check the UI in a browser through Playwright. The required SSO test does not use it (see section 10).
 
-**Выход.** Фронтенд вызывает `/api/auth/logout`, закрывает WebSocket и переходит на `/login`.
+**Sign-out.** The frontend calls `/api/auth/logout`, closes the WebSocket and goes to `/login`. Then it posts `logout` to the `BroadcastChannel` `vk-todo-auth`: the other open tabs of the app clear the user, close their WebSocket and go to `/login` too, so a forgotten tab does not keep receiving notifications (an F7 decision).
 
 ---
 
 ## 7. REST API
 
-### 7.1. Общие правила
+### 7.1. General rules
 
-- Префикс `/api`, формат JSON. Все эндпоинты, кроме входа, требуют cookie сессии, без неё ответ 401.
-- Глобальный guard проверяет JWT из cookie, то, что пользователь с id из `sub` есть в базе, и то, что JWT выпущен не раньше, чем создан пользователь (`iat` не меньше `createdAt`). Иначе 401. Без двух последних проверок после пересоздания базы, когда id снова начинаются с 1, старая cookie открыла бы данные другого пользователя. Эндпоинты входа помечены декоратором `@Public()`.
-- Защита от CSRF вдобавок к `SameSite=Lax`: запрос `POST`, `PUT`, `PATCH` или `DELETE` с заголовком `Origin`, который не совпадает с `FRONTEND_URL`, получает 403 `FORBIDDEN`. Браузер присылает `Origin` в каждом таком запросе, без него приходят только не-браузерные клиенты (curl, тесты).
-- Каждый запрос к спискам, задачам и прочтениям фильтруется по `userId` текущего пользователя. Чужой или несуществующий ресурс — 404.
-- `id` в пути (`/api/lists/:id`, `/api/tasks/:id` и так далее) — целое от 1 до 2147483647, записанное десятичными цифрами без знака и ведущих нулей. Иначе 400 `VALIDATION_ERROR` с `details` для этого параметра: `1e3`, `0x10`, `+1` и `007` не принимаются.
-- `ValidationPipe` работает с `whitelist` и `forbidNonWhitelisted`: лишние поля в запросе дают 400.
-- Текущую дату сервисы берут только у провайдера `Clock` (`today()` возвращает `YYYY-MM-DD`), а не через `new Date()`. Тесты подменяют `Clock`.
-- `Clock.today()` формирует дату по локальному времени сервера, а не через `toISOString()`: та даёт дату в UTC, и после полуночи по Киеву «сегодня» оказалось бы вчерашним днём.
+- The `/api` prefix, JSON format. Every endpoint except sign-in requires the session cookie; without it the response is 401.
+- The global guard checks the JWT from the cookie, that the user with the id from `sub` exists in the database, and that the JWT was issued no earlier than the user was created (`iat` is not less than `createdAt`). Otherwise 401. Without the last two checks, after the database is recreated and ids start from 1 again, an old cookie would open another user's data. Restoring a copy of the database is not covered: a cookie issued for a user of the replaced database passes the check if the restored copy has another user with the same id and an earlier `createdAt`. So after a restore `JWT_SECRET` must be changed (README says so). The sign-in endpoints are marked with the `@Public()` decorator.
+- CSRF protection on top of `SameSite=Lax`: a `POST`, `PUT`, `PATCH` or `DELETE` request with an `Origin` header that does not match `FRONTEND_URL` gets 403 `FORBIDDEN`. The browser sends `Origin` with every such request; only non-browser clients (curl, tests) send none.
+- Every query on lists, tasks and acknowledgements filters by the current user's `userId`. Another user's or a missing resource gives 404.
+- A path `id` (`/api/lists/:id`, `/api/tasks/:id` and so on) is an integer from 1 to 2147483647 written in decimal digits without a sign or leading zeros. Otherwise 400 `VALIDATION_ERROR` with `details` for this parameter: `1e3`, `0x10`, `+1` and `007` are not accepted.
+- `ValidationPipe` runs with `whitelist` and `forbidNonWhitelisted`: extra fields in a request give 400.
+- Services get the current date only from the `Clock` provider (`today()` returns `YYYY-MM-DD`), never through `new Date()`. Tests replace `Clock`.
+- `Clock.today()` builds the date from the server's local time, not through `toISOString()`: that gives the UTC date, and after midnight in Kyiv "today" would turn out to be yesterday.
 
-### 7.2. Формат ошибок
+### 7.2. Error format
 
-Глобальный exception filter приводит все ошибки к одному виду:
+A global exception filter brings all errors to one shape:
 
 ```json
 {
@@ -276,41 +276,41 @@ Prisma и SQLite. Все id — автоинкрементные целые чи
 }
 ```
 
-| Код | `error` |
+| Code | `error` |
 |---|---|
 | 400 | `VALIDATION_ERROR` |
 | 401 | `UNAUTHORIZED` |
-| 403 | `FORBIDDEN` — запрос с чужим `Origin` (7.1) |
+| 403 | `FORBIDDEN`: a request with a foreign `Origin` (7.1) |
 | 404 | `NOT_FOUND` |
 | 409 | `CONFLICT` |
-| 500 | `INTERNAL_ERROR` — без стека и внутренних деталей |
+| 500 | `INTERNAL_ERROR`: no stack trace or internal details |
 
-`details` есть только у ошибок валидации. Битый JSON в теле запроса тоже даёт 400 `VALIDATION_ERROR`, но без `details`; так же отвечает тело или query с вложенностью глубже 10 уровней. Для редких статусов 4xx вне таблицы `error` — имя статуса, например `PAYLOAD_TOO_LARGE`.
+Only validation errors have `details`. Broken JSON in the request body also gives 400 `VALIDATION_ERROR`, but without `details`; a body or query nested deeper than 10 levels gets the same answer. For rare 4xx statuses outside the table, `error` is the status name, for example `PAYLOAD_TOO_LARGE`.
 
-### 7.3. Эндпоинты
+### 7.3. Endpoints
 
-| Метод | Путь | Тело или параметры | Ответ |
+| Method | Path | Body or parameters | Response |
 |---|---|---|---|
-| GET | `/api/lists` | — | 200: `[{ id, name, taskCount, openTaskCount }]` в порядке создания |
-| POST | `/api/lists` | `{ name }` | 201: созданный список |
-| PATCH | `/api/lists/:id` | `{ name }` | 200: изменённый список |
-| DELETE | `/api/lists/:id` | — | 204, задачи списка удаляются вместе с ним |
-| GET | `/api/lists/:listId/tasks` | `search`, `status`, `priority`, `due` | 200: массив задач |
-| GET | `/api/tasks` | `search`, `status`, `priority`, `due` | 200: задачи из всех списков пользователя, вид «All tasks» |
-| POST | `/api/lists/:listId/tasks` | `{ title, description?, status?, priority?, dueDate? }` | 201: созданная задача |
-| PATCH | `/api/tasks/:id` | Любые поля задачи | 200: изменённая задача |
+| GET | `/api/lists` | — | 200: `[{ id, name, taskCount, openTaskCount }]` in creation order |
+| POST | `/api/lists` | `{ name }` | 201: the created list |
+| PATCH | `/api/lists/:id` | `{ name }` | 200: the changed list |
+| DELETE | `/api/lists/:id` | — | 204; the list's tasks are deleted with it |
+| GET | `/api/lists/:listId/tasks` | `search`, `status`, `priority`, `due` | 200: an array of tasks |
+| GET | `/api/tasks` | `search`, `status`, `priority`, `due` | 200: tasks from all of the user's lists, the "All tasks" view |
+| POST | `/api/lists/:listId/tasks` | `{ title, description?, status?, priority?, dueDate? }` | 201: the created task |
+| PATCH | `/api/tasks/:id` | Any task fields | 200: the changed task |
 | DELETE | `/api/tasks/:id` | — | 204 |
-| POST | `/api/sample-data` | — | 201: созданные списки. 409, если у пользователя уже есть списки или данные для него уже создаются |
+| POST | `/api/sample-data` | — | 201: the created lists. 409 if the user already has lists or their data is already being created |
 
-- `openTaskCount` — число задач не в статусе `DONE`, это счётчик в боковой панели.
-- `taskCount` — число всех задач, оно нужно для подтверждения удаления.
-- Счётчики есть во всех ответах со списками: `GET`, `POST` (у нового списка `0` и `0`) и `PATCH`.
-- `dueDate` — настоящая календарная дата `YYYY-MM-DD`: `2026-02-30`, `2026-13-01` и `1/12/2026` дают 400. `description` хранится как есть, без обрезки пробелов.
-- `PATCH /api/tasks/:id`: `dueDate: null` очищает срок. `null` в `title`, `description`, `status` или `priority` даёт 400 (и в `POST` тоже), а не 500: `@IsOptional()` пропускает `null`, поэтому нужна явная проверка. `listId` в теле — лишнее поле, ответ 400: перенос задачи в другой список не поддерживается.
-- `GET /api/tasks` возвращает те же объекты задач, что и запрос по списку. Название списка фронтенд берёт из уже загруженных списков по `listId`.
-- Тестовые данные: два списка, Work и Personal, около 10 задач. Сроки отсчитываются от сегодняшнего дня, чтобы сразу работали фильтры и уведомления: две просроченные, одна на сегодня, две в ближайшие три дня, две на неделе, остальные позже или без срока. Статусы и приоритеты разные.
+- `openTaskCount` is the number of tasks not in `DONE`, the counter in the sidebar.
+- `taskCount` is the number of all tasks, needed for the delete confirmation.
+- The counters are in every response with lists: `GET`, `POST` (a new list has `0` and `0`) and `PATCH`.
+- `dueDate` is a real calendar date `YYYY-MM-DD`: `2026-02-30`, `2026-13-01` and `1/12/2026` give 400. `description` is stored as is, without trimming whitespace.
+- `PATCH /api/tasks/:id`: `dueDate: null` clears the due date. `null` in `title`, `description`, `status` or `priority` gives 400 (in `POST` too), not 500: `@IsOptional()` lets `null` through, so an explicit check is needed. `listId` in the body is an extra field, response 400: moving a task to another list is not supported.
+- `GET /api/tasks` returns the same task objects as the list query. The frontend takes the list name from the lists it has already loaded, by `listId`.
+- Sample data: two lists, Work and Personal, about 10 tasks. Due dates are counted from today so that filters and notifications work right away: two overdue, one due today, two in the next three days, two this week, the rest later or without a due date. Different statuses and priorities.
 
-Пример задачи в ответе:
+An example task in a response:
 
 ```json
 {
@@ -326,74 +326,74 @@ Prisma и SQLite. Все id — автоинкрементные целые чи
 }
 ```
 
-### 7.4. Поиск, фильтры, сортировка
+### 7.4. Search, filters, sorting
 
-Параметры у `GET /api/lists/:listId/tasks` и `GET /api/tasks` одинаковые и применяются одновременно (через «И»):
+`GET /api/lists/:listId/tasks` and `GET /api/tasks` take the same parameters, applied together (with "AND"):
 
-- **`search`** — до 200 символов после обрезки пробелов по краям; пустой — без условия. Сервер ищет подстроку в `searchText`, предварительно приведя запрос к нижнему регистру через `toLowerCase()`, как и при заполнении поля. Так поиск не зависит от регистра и для кириллицы: встроенный `LIKE` в SQLite умеет это только для латиницы. Подстрока проверяется в коде, а не через `LIKE`: `%` и `_` ищутся как обычные символы.
-- **`status`** — `TODO`, `IN_PROGRESS` или `DONE`. Без параметра — все статусы.
-- **`priority`** — `LOW`, `MEDIUM` или `HIGH`. Без параметра — все приоритеты.
-- **`due`** — категория срока. `D` — сегодняшняя дата по `Clock`:
+- **`search`**: up to 200 characters after trimming whitespace at the edges; an empty one adds no condition. The server looks for a substring in `searchText`, lowercasing the query with `toLowerCase()` first, the same way the field is filled. This makes the search case-insensitive for Cyrillic too: SQLite's built-in `LIKE` can do this only for Latin letters. The substring is checked in code, not with `LIKE`: `%` and `_` are matched as plain characters.
+- **`status`**: `TODO`, `IN_PROGRESS` or `DONE`. Without the parameter, all statuses.
+- **`priority`**: `LOW`, `MEDIUM` or `HIGH`. Without the parameter, all priorities.
+- **`due`**: the due category. `D` is today's date from `Clock`:
 
-| Значение | Условие |
+| Value | Condition |
 |---|---|
-| `overdue` | `dueDate < D` и статус не `DONE` |
+| `overdue` | `dueDate < D` and the status is not `DONE` |
 | `today` | `dueDate = D` |
-| `week` (Next 7 days) | `D ≤ dueDate ≤ D + 6`: семь дней, считая сегодняшний |
-| `all` или параметр не задан | Без условия, в том числе задачи без срока |
+| `week` (Next 7 days) | `D ≤ dueDate ≤ D + 6`: seven days, counting today |
+| `all` or not set | No condition, tasks without a due date included |
 
-Неверное значение параметра, пустое значение `status`, `priority` или `due`, повторённый параметр и неизвестный параметр дают 400 `VALIDATION_ERROR` с `details`. Пустой `search` — без условия.
+An invalid parameter value, an empty `status`, `priority` or `due`, a repeated parameter and an unknown parameter give 400 `VALIDATION_ERROR` with `details`. An empty `search` adds no condition.
 
-**Сортировка:**
+**Sorting:**
 
-1. сначала задачи не в статусе `DONE`;
-2. по сроку по возрастанию, задачи без срока — в конце;
-3. по приоритету, `HIGH` первым;
-4. по дате создания.
+1. tasks not in `DONE` first;
+2. by due date ascending, tasks without a due date last;
+3. by priority, `HIGH` first;
+4. by creation date.
 
-Статус и приоритет хранятся строками, а по алфавиту их порядок неверный (`DONE` < `IN_PROGRESS`, `HIGH` < `LOW` < `MEDIUM`). Поэтому сервис сортирует задачи в коде, а не в запросе к базе. Пагинации нет, так что это дёшево.
+Status and priority are stored as strings, and their alphabetical order is wrong (`DONE` < `IN_PROGRESS`, `HIGH` < `LOW` < `MEDIUM`). So the service sorts the tasks in code, not in the database query. There is no pagination, so this is cheap.
 
 ---
 
 ## 8. WebSocket
 
-### 8.1. Подключение
+### 8.1. Connection
 
-- **Адрес:** `/ws`, при разработке `ws://localhost:4200/ws` через прокси.
-- **Авторизация:** та же cookie `todo_session` из заголовков запроса на подключение. Если cookie нет или JWT недействителен, соединение закрывается с кодом `4401`.
-- **Origin:** заголовок `Origin` запроса на подключение должен совпадать с `FRONTEND_URL`, иначе соединение тоже закрывается с кодом `4401`. Так сторонний сайт не подключится к WebSocket с cookie пользователя.
-- **Формат сообщений** в обе стороны: `{ "event": string, "data": object }` (так принято в `WsAdapter` NestJS).
-- Пользователь получает уведомления только о своих задачах. `ack` принимает только id из текущего набора уведомлений этого пользователя. Остальные id (чужие, устаревшие, выдуманные) молча игнорируются.
-- **Пределы.** Не больше 10 соединений на пользователя: лишнее закрывается с кодом `1008`. Сообщения одного соединения обрабатываются по очереди; если в очереди больше 10 сообщений, соединение закрывается с кодом `1008`. Клиента, который не читает сообщения (больше 1 МБ в буфере отправки), сервер отключает.
+- **URL:** `/ws`, in development `ws://localhost:4200/ws` through the proxy.
+- **Authorization:** the same `todo_session` cookie from the headers of the upgrade request. If there is no cookie or the JWT is invalid, the connection is closed with code `4401`.
+- **Origin:** the `Origin` header of the upgrade request must match `FRONTEND_URL`, otherwise the connection is also closed with code `4401`. This way a third-party site cannot connect to the WebSocket with the user's cookie.
+- **Message format** in both directions: `{ "event": string, "data": object }` (the NestJS `WsAdapter` convention).
+- A user gets notifications only about their own tasks. `ack` accepts only ids from this user's current notification set. Other ids (another user's, stale, made-up) are silently ignored.
+- **Limits.** At most 10 connections per user: an extra one is closed with code `1008`. One connection's messages are handled in order; if more than 10 messages are queued, the connection is closed with code `1008`. The server disconnects a client that does not read its messages (more than 1 MB in the send buffer).
 
-### 8.2. Правила уведомлений
+### 8.2. Notification rules
 
-`D` — сегодняшняя дата по `Clock`. Учитываются только задачи не в статусе `DONE`.
+`D` is today's date from `Clock`. Only tasks not in `DONE` count.
 
-| Тип | Условие |
+| Type | Condition |
 |---|---|
 | `overdue` | `dueDate < D` |
-| `due_soon` | `D ≤ dueDate ≤ D + 3`: сегодня и следующие три дня, `D + 3` включительно |
+| `due_soon` | `D ≤ dueDate ≤ D + 3`: today and the next three days, `D + 3` inclusive |
 
-- **Id уведомления:** `<type>:<taskId>:<dueDate>`, например `overdue:42:2026-11-18`. Если срок задачи изменился, это уже другое уведомление.
-- **В выдачу** попадают уведомления, тип которых включён в настройках пользователя и для которых нет записи в `NotificationAck`. Порядок — по сроку, затем по id задачи.
+- **Notification id:** `<type>:<taskId>:<dueDate>`, for example `overdue:42:2026-11-18`. If the task's due date changes, it is a different notification.
+- **The result** contains notifications whose type is enabled in the user's settings and that have no `NotificationAck` record. The order is by due date, then by task id.
 
-### 8.3. Когда сервер отправляет уведомления
+### 8.3. When the server sends notifications
 
-Сервер каждый раз шлёт полный текущий набор уведомлений, а не только новые. Благодаря этому уведомления по выполненным, удалённым или перенесённым задачам сами исчезают из панели.
+The server always sends the full current notification set, not only new ones. Thanks to this, notifications about completed, deleted or rescheduled tasks disappear from the panel by themselves.
 
-| Момент | Поведение |
+| Moment | Behavior |
 |---|---|
-| Подключение | Сразу отправить `subscribed` с текущими настройками, затем набор с `reason: "connect"`, даже пустой |
-| Каждые `notifyIntervalSec` секунд | Пересчитать и отправить с `reason: "interval"`, но только если набор id изменился с прошлой отправки в это соединение |
-| После `subscribe` | Сохранить настройки. Во всех открытых соединениях пользователя перезапустить таймер и отправить `subscribed` и набор с `reason: "subscribe"` |
-| После `ack` | Сохранить прочтение, отправить набор с `reason: "ack"` во все открытые соединения пользователя |
+| Connect | Send `subscribed` with the current settings right away, then the set with `reason: "connect"`, even if empty |
+| Every `notifyIntervalSec` seconds | Recompute and send with `reason: "interval"`, but only if the set of ids changed since the last send to this connection |
+| After `subscribe` | Save the settings. In every open connection of the user restart the timer and send `subscribed` and the set with `reason: "subscribe"` |
+| After `ack` | Save the acknowledgement, send the set with `reason: "ack"` to every open connection of the user |
 
-У каждого соединения свой таймер, он останавливается при отключении.
+Each connection has its own timer, stopped on disconnect.
 
-### 8.4. Сообщения сервер → клиент
+### 8.4. Server → client messages
 
-**`notifications`** — текущий набор уведомлений:
+**`notifications`**: the current notification set:
 
 ```json
 {
@@ -415,7 +415,7 @@ Prisma и SQLite. Все id — автоинкрементные целые чи
 }
 ```
 
-**`subscribed`** — текущие настройки: первое сообщение после подключения (так клиент узнаёт настройки) и ответ на `subscribe`, который приходит во все открытые соединения пользователя:
+**`subscribed`**: the current settings. It is the first message after connecting (this is how the client learns the settings) and the reply to `subscribe`, which reaches every open connection of the user:
 
 ```json
 {
@@ -424,7 +424,7 @@ Prisma и SQLite. Все id — автоинкрементные целые чи
 }
 ```
 
-**`error`** — сообщение клиента некорректно; соединение остаётся открытым:
+**`error`**: the client's message is invalid; the connection stays open:
 
 ```json
 {
@@ -436,13 +436,13 @@ Prisma и SQLite. Все id — автоинкрементные целые чи
 }
 ```
 
-- `INVALID_MESSAGE` — битый JSON, не `{ event, data }`, неизвестное `event`, неверные `data` или вложенность глубже 10 уровней. Значения клиента в текст ошибки не попадают: на лишнее поле в `data` — постоянный текст `data has unknown fields`, без имени поля.
-- `INTERNAL_ERROR` — неожиданная ошибка сервера при обработке сообщения.
-- Сообщение больше 16 КБ закрывает соединение с кодом `1009`: так ведёт себя библиотека `ws`.
+- `INVALID_MESSAGE`: broken JSON, not `{ event, data }`, an unknown `event`, invalid `data` or nesting deeper than 10 levels. Client values do not end up in the error text: for an extra field in `data` the text is the constant `data has unknown fields`, without the field name.
+- `INTERNAL_ERROR`: an unexpected server error while handling the message.
+- A message larger than 16 KB closes the connection with code `1009`: this is how the `ws` library behaves.
 
-### 8.5. Сообщения клиент → сервер
+### 8.5. Client → server messages
 
-**`subscribe`** — изменить настройки уведомлений. Они сохраняются в профиле пользователя, сразу применяются ко всем его открытым соединениям (вкладкам) и действуют для всех следующих подключений.
+**`subscribe`**: change the notification settings. They are saved in the user's profile, applied right away to all of the user's open connections (tabs), and apply to all later connections.
 
 ```json
 {
@@ -451,10 +451,10 @@ Prisma и SQLite. Все id — автоинкрементные целые чи
 }
 ```
 
-- `types` — любое подмножество `["overdue", "due_soon"]`, пустой массив отключает уведомления.
-- `intervalSec` — 30, 60 или 300.
+- `types`: any subset of `["overdue", "due_soon"]`; an empty array turns notifications off.
+- `intervalSec`: 30, 60 or 300.
 
-**`ack`** — отметить уведомления прочитанными. Прочитанное уведомление больше не приходит, в том числе после переподключения.
+**`ack`**: mark notifications as read. A read notification does not arrive again, also after a reconnect.
 
 ```json
 {
@@ -463,218 +463,218 @@ Prisma и SQLite. Все id — автоинкрементные целые чи
 }
 ```
 
-- `ids` — массив строк, не больше 400: больше не поместилось бы в предел 16 КБ на сообщение. «Mark all as read» клиент отправляет пачками по 400 id.
+- `ids`: an array of strings, at most 400: more would not fit into the 16 KB message limit. The client sends "Mark all as read" in batches of 400 ids.
 
-### 8.6. Клиент
+### 8.6. Client
 
-- Подключается после входа и отключается при выходе.
-- При обрыве переподключается с растущей задержкой: 1, 2, 4 секунды и так далее, но не больше 30.
-- Если соединение закрыто с кодом `4401`, переходит на `/login`.
+- Connects after sign-in and disconnects on sign-out.
+- On a drop it reconnects with a growing delay: 1, 2, 4 seconds and so on, but no more than 30.
+- If the connection is closed with code `4401`, it goes to `/login`.
 
 ---
 
-## 9. Фронтенд
+## 9. Frontend
 
-### 9.1. Маршруты
+### 9.1. Routes
 
-| Путь | Доступ | Экран |
+| Path | Access | Screen |
 |---|---|---|
-| `/login` | Только без входа, иначе переход на `/` | Вход. С `?error=oauth_failed` показывает ошибку |
-| `/` | После входа | Переход на первый список. Если списков нет — пустое состояние с кнопками «Create list» и «Create sample data» |
-| `/lists/:listId` | После входа | Задачи списка. Фильтры хранятся в query-параметрах `q`, `status`, `priority`, `due`, поэтому сохраняются после обновления страницы |
-| `/tasks` | После входа | «All tasks»: задачи всех списков, те же фильтры в тех же query-параметрах |
-| `**` | — | Переход на `/` |
+| `/login` | Only when signed out, otherwise go to `/` | Sign-in. With `?error=oauth_failed` it shows an error |
+| `/` | After sign-in | Go to the first list. With no lists, an empty state with the "Create list" and "Create sample data" buttons |
+| `/lists/:listId` | After sign-in | The list's tasks. Filters are kept in the query parameters `q`, `status`, `priority`, `due`, so they survive a page reload |
+| `/tasks` | After sign-in | "All tasks": tasks of all lists, the same filters in the same query parameters |
+| `**` | — | Go to `/` |
 
-Все маршруты, кроме `/login`, защищены guard'ом. Если список не найден (404), приложение показывает сообщение и переходит на `/`.
+Every route except `/login` is protected by a guard. If a list is not found (404), the app shows a message and goes to `/`.
 
-Фильтры в адресе: недопустимые значения (`?status=FOO`) игнорируются, как будто параметра нет; `q` обрезается по краям и до 200 символов. Изменение фильтра заменяет запись в истории браузера: «Назад» уводит со страницы, а не перебирает фильтры. Ссылки боковой панели ведут без query-параметров, поэтому при переходе к другому списку фильтры сбрасываются. `id` в адресе `/lists/:listId` принимается в той же записи, что и на сервере (7.1): `/lists/01` и `/lists/0x1` — несуществующий список.
+Filters in the address: invalid values (`?status=FOO`) are ignored as if the parameter were absent; `q` is trimmed at the edges and cut to 200 characters. A filter change replaces the browser history entry: "Back" leaves the page instead of stepping through filters. The sidebar links have no query parameters, so going to another list resets the filters. The `id` in `/lists/:listId` is accepted in the same form as on the server (7.1): `/lists/01` and `/lists/0x1` are a missing list.
 
-### 9.2. Макет
+### 9.2. Layout
 
-- **Шапка:** название приложения; индикатор соединения («Live» или «Reconnecting…», до первого подключения — «Connecting…»; текстом и иконкой, не только цветом); кнопка уведомлений со счётчиком; аватар и имя пользователя с меню, в котором есть Logout.
-- **Боковая панель слева:** вверху пункт «All tasks», под ним списки со счётчиком незавершённых задач; выделен текущий пункт; кнопка «New list». У каждого списка меню с пунктами Rename и Delete.
-- **Основная область:** название списка, панель поиска и фильтров, кнопка «New task», список задач.
-- **Узкий экран (меньше 768px):** боковая панель скрыта и открывается кнопкой меню: `MatSidenav` в режиме `over`, на широком экране — в режиме `side`. Строки задач перестраиваются в карточки. В шапке не хватает места, поэтому индикатор соединения показан только иконкой (у каждого состояния своя форма, а не только цвет), а меню пользователя — только аватаром. Подпись соединения и имя пользователя скрыты визуально, но остаются для экранного диктора.
+- **Header:** the app name; a connection indicator ("Live" or "Reconnecting…", "Connecting…" before the first connection; as text and an icon, not only color); a notification button with a counter; the user's avatar and name with a menu that has Logout.
+- **Sidebar on the left:** the "All tasks" item at the top, the lists below it with a counter of unfinished tasks; the current item is highlighted; a "New list" button. Each list has a menu with Rename and Delete.
+- **Main area:** the list name, the search and filter panel, a "New task" button, the task list.
+- **Narrow screen (less than 768px):** the sidebar is hidden and opens from a menu button: `MatSidenav` in `over` mode, in `side` mode on a wide screen. Task rows turn into cards. The header has too little room, so the connection indicator is shown only as an icon (each state has its own shape, not only a color), and the user menu only as the avatar. The connection label and the user name are visually hidden but stay available to screen readers.
 
-### 9.3. Задачи
+### 9.3. Tasks
 
-- **Строка задачи:**
-  - название;
-  - приоритет — метка `MatChip`;
-  - срок; если он просрочен, выделен цветом и иконкой;
-  - статус — компактный `MatSelect` прямо в строке, через него статус меняется быстро;
-  - кнопки Edit и Delete;
-  - в «All tasks» — ещё и название списка.
-- Выполненные задачи визуально приглушены.
-- **Создание и редактирование** — `MatDialog` с формой:
-  - Title — обязательное поле, до 200 символов;
-  - Description — до 5000 символов;
-  - Status и Priority — `MatSelect`;
-  - Due date — `MatDatepicker` с `provideNativeDateAdapter()`, значение можно очистить кнопкой в поле. Дата уходит на сервер как `YYYY-MM-DD`, собранная из локальных компонентов даты, а не через `toISOString()`, иначе в часовом поясе UTC+ она сдвинется на день назад;
-  - List — обязательный `MatSelect`, только при создании задачи в «All tasks».
-- **Ошибки валидации:**
-  - показываются под полем, когда пользователь ушёл с поля или попытался сохранить;
-  - пока идёт сохранение, кнопка Save недоступна;
-  - ошибки 400 от сервера показываются у соответствующих полей.
-- **Удаление** задачи и списка — через диалог подтверждения: свой небольшой компонент на `MatDialog`, в Material готового нет. Для списка текст вида: «Delete "Work" and its 12 tasks?»
+- **Task row:**
+  - title;
+  - priority as a `MatChip` label;
+  - due date; if it is overdue, it is highlighted with a color and an icon;
+  - status as a compact `MatSelect` right in the row, for a quick status change;
+  - Edit and Delete buttons;
+  - in "All tasks", also the list name.
+- Completed tasks are visually muted.
+- **Create and edit** in a `MatDialog` with a form:
+  - Title: required, up to 200 characters;
+  - Description: up to 5000 characters;
+  - Status and Priority: `MatSelect`;
+  - Due date: `MatDatepicker` with `provideNativeDateAdapter()`; the value can be cleared with a button in the field. The date goes to the server as `YYYY-MM-DD` built from local date parts, not through `toISOString()`; otherwise in a UTC+ time zone it would shift one day back;
+  - List: a required `MatSelect`, only when creating a task in "All tasks".
+- **Validation errors:**
+  - are shown under the field once the user has left the field or tried to save;
+  - the Save button is disabled while saving;
+  - 400 errors from the server are shown at the matching fields.
+- **Deleting** a task or a list goes through a confirmation dialog: a small custom component on `MatDialog`, since Material has none ready. For a list the text is like: "Delete "Work" and its 12 tasks?"
 
-### 9.4. Поиск и фильтры
+### 9.4. Search and filters
 
-- Поле поиска срабатывает через 300 мс после последнего ввода.
-- Фильтры:
+- The search field fires 300 ms after the last keystroke.
+- Filters:
   - Status;
   - Priority;
   - Due: Overdue, Today, Next 7 days, All.
-- Если задан поиск или выбран хотя бы один фильтр, появляется кнопка «Reset filters». Она сбрасывает и фильтры, и поиск.
+- If a search is set or at least one filter is selected, a "Reset filters" button appears. It resets both the filters and the search.
 
-### 9.5. Уведомления
+### 9.5. Notifications
 
-- **Кнопка с колокольчиком** и счётчиком (`MatBadge`) открывает панель на CDK Overlay. `MatMenu` не подходит: в панели есть переключатели и выбор, а меню закрывается по клику:
-  - уведомления сгруппированы: Overdue и Due soon;
-  - у каждого — название задачи, список, срок, переход к списку и кнопка «Mark as read», которая отправляет `ack`;
-  - вверху панели — кнопка «Mark all as read».
-- **Внизу панели — настройки:** переключатели типов уведомлений (`MatSlideToggle`) и выбор интервала (30 s, 1 min, 5 min). Изменение отправляет `subscribe`.
-- **Toast** — `MatSnackBar`. Он показывает одно сообщение за раз, поэтому toast'ы идут очередью:
-  - на набор, пришедший при подключении, — один сводный toast, если уведомления есть: «2 overdue, 3 due soon»;
-  - на следующие наборы — toast на каждое новое уведомление, то есть с id, которого клиент ещё не видел. Не больше трёх подряд, остальные одним сводным.
-  - сводный toast — только на первый набор после входа. После переподключения набор с `reason: "connect"` разбирается как остальные: toast только на новые id, иначе после каждого обрыва сети сводка повторялась бы.
+- **A bell button** with a counter (`MatBadge`) opens a panel on CDK Overlay. `MatMenu` does not fit: the panel has toggles and a select, and a menu closes on click:
+  - notifications are grouped: Overdue and Due soon;
+  - each shows the task title, the list, the due date, a link to the list and a "Mark as read" button that sends `ack`;
+  - a "Mark all as read" button at the top of the panel.
+- **Settings at the bottom of the panel:** notification type toggles (`MatSlideToggle`) and an interval select (30 s, 1 min, 5 min). A change sends `subscribe`.
+- **Toast**: `MatSnackBar`. It shows one message at a time, so toasts are queued:
+  - for the set that arrives on connect, one summary toast if there are notifications: "2 overdue, 3 due soon";
+  - for later sets, a toast for each new notification, that is one with an id the client has not seen yet. At most three in a row, the rest in one summary.
+  - the summary toast is only for the first set after sign-in. After a reconnect, the set with `reason: "connect"` is handled like the others: toasts only for new ids; otherwise the summary would repeat after every network drop.
 
-### 9.6. Состояния экранов
+### 9.6. Screen states
 
-| Где | Пустое состояние | Загрузка | Ошибка |
+| Where | Empty state | Loading | Error |
 |---|---|---|---|
-| Нет списков | Кнопки «Create list» и «Create sample data» | `MatProgressBar` в боковой панели | Toast и кнопка «Retry» |
-| Список без задач | «No tasks yet» и кнопка «New task» | `MatProgressBar` над списком задач | Toast и кнопка «Retry» |
-| Поиск без результатов | «No tasks match» и кнопка «Reset filters» | — | — |
-| «All tasks» без единого списка | «No tasks yet» с подсказкой сначала создать список; кнопка «New task» недоступна | — | — |
-| Нет уведомлений | «You're all caught up» в панели | — | — |
+| No lists | "Create list" and "Create sample data" buttons | `MatProgressBar` in the sidebar | Toast and a "Retry" button |
+| List without tasks | "No tasks yet" and a "New task" button | `MatProgressBar` above the task list | Toast and a "Retry" button |
+| Search without results | "No tasks match" and a "Reset filters" button | — | — |
+| "All tasks" without a single list | "No tasks yet" with a hint to create a list first; the "New task" button is disabled | — | — |
+| No notifications | "You're all caught up" in the panel | — | — |
 
-HTTP interceptor: на 401 переходит на `/login`, на остальные ошибки показывает toast с полем `message` из ответа. Исключение — запросы форм (диалоги списка и задачи): ошибки 400 `VALIDATION_ERROR` с `details` форма показывает у своих полей, и toast для них не нужен. Ошибки без своего поля в форме — общим текстом над кнопками. Все toast показываются вверху по центру экрана.
+HTTP interceptor: on 401 it goes to `/login`, on other errors it shows a toast with the `message` field from the response. The exception is form requests (the list and task dialogs): the form shows 400 `VALIDATION_ERROR` errors with `details` at its fields, so they need no toast. Errors without a matching field in the form are shown as a general text above the buttons. All toasts are shown at the top center of the screen.
 
-### 9.7. Внешний вид
+### 9.7. Look
 
-- Тема Material 3, только светлая: `mat.theme` с `theme-type: light` и `color-scheme: light`. Цвета, шрифты, скругления и тени — из системных токенов Material (`--mat-sys-*`), без цветов в коде.
-- Отступов в токенах Material нет: единая шкала отступов и размеров шрифта в `rem`.
-- У всех интерактивных элементов видимые состояния hover и focus (`:focus-visible`).
-- Семантическая разметка: `header`, `nav`, `main`, `button`. `aria-label` — только у кнопок без текста.
-- Правила оформления кода фронтенда — в `.claude/rules/frontend.md`.
-
----
-
-## 10. Тесты
-
-### 10.1. Обязательные тесты (раздел 6 задания)
-
-**Успешный вход через SSO в тестовом режиме.** Для Google и для GitHub запрос на callback при замоканном провайдере (обмен кода на токен и получение профиля):
-
-- создаёт пользователя с нужными `provider` и `providerUserId`;
-- ставит cookie сессии;
-- после этого `/api/auth/me` возвращает профиль.
-
-Также проверяется:
-
-- повторный вход не создаёт второго пользователя;
-- вход через GitHub без email даёт `email: null`.
-
-**Пользователь создаёт список и задачу.** `POST /api/lists`, затем `POST /api/lists/:id/tasks`; задача появляется в `GET`.
-
-**Нет доступа к чужим данным.** Используются два пользователя, A и B:
-
-- B получает 404 при чтении, изменении и удалении списков и задач A, а также при создании задачи в списке A;
-- в выборках B (`GET /api/lists`, `GET /api/tasks`) нет данных A;
-- уведомления A не приходят в WebSocket B;
-- `ack` с id уведомления A ничего не меняет.
-
-**WebSocket-уведомления о просроченных задачах и задачах с близким сроком.** Часы зафиксированы:
-
-- при подключении приходят `overdue` и `due_soon`;
-- задачи в статусе `DONE` и задачи со сроком дальше трёх дней не приходят;
-- периодическая проверка на фейковых таймерах присылает новое уведомление;
-- `subscribe` отключает выбранный тип;
-- после `ack` уведомление не приходит, в том числе после переподключения;
-- без cookie соединение закрывается с кодом `4401`.
-
-### 10.2. Дополнительные тесты
-
-- Формат ошибок валидации: 400 с `details`.
-- Границы фильтра `due` при фиксированной дате.
-- Поиск по кириллице без учёта регистра.
-
-### 10.3. Как устроены тесты
-
-- **Сеть не используется.** Google и GitHub замоканы на уровне HTTP (например, через `nock`) или подменой стратегии в тестовом модуле Nest. Тест SSO проходит через настоящий callback-эндпоинт.
-- **Отдельная база.** У тестов своя база SQLite, она пересоздаётся перед запуском. Тесты бэкенда работают с одной базой, поэтому файлы тестов запускаются последовательно, а не параллельно.
-- **Время под контролем.** «Сегодня» задаётся подменой `Clock`. Периодическая проверка запускается фейковыми таймерами или прямым вызовом планировщика, реальных интервалов тесты не ждут.
-- **Фронтенд:** Vitest. Минимум — тест валидации формы задачи, остальные по желанию.
-- **Запуск:** всё запускается одной командой `npm run test` из корня.
+- Material 3 theme, light only: `mat.theme` with `theme-type: light` and `color-scheme: light`. Colors, fonts, corner radii and shadows come from the Material system tokens (`--mat-sys-*`), no colors in code.
+- Material tokens have no spacing, so there is one scale of spacing and font sizes in `rem`.
+- Every interactive element has visible hover and focus (`:focus-visible`) states.
+- Semantic markup: `header`, `nav`, `main`, `button`. `aria-label` only on buttons without text.
+- The frontend code style rules are in `.claude/rules/frontend.md`.
 
 ---
 
-## 11. Переменные окружения
+## 10. Tests
 
-Файл `backend/.env`, образец — `backend/.env.example`.
+### 10.1. Required tests (section 6 of the task)
 
-| Переменная | Пример | Назначение |
+**Successful SSO sign-in in test mode.** For Google and for GitHub, a request to the callback with the provider mocked (code exchange and profile request):
+
+- creates a user with the right `provider` and `providerUserId`;
+- sets the session cookie;
+- after that `/api/auth/me` returns the profile.
+
+Also checked:
+
+- signing in again does not create a second user;
+- a GitHub sign-in without an email gives `email: null`.
+
+**A user creates a list and a task.** `POST /api/lists`, then `POST /api/lists/:id/tasks`; the task appears in `GET`.
+
+**No access to another user's data.** Two users, A and B:
+
+- B gets 404 when reading, changing and deleting A's lists and tasks, and when creating a task in A's list;
+- B's results (`GET /api/lists`, `GET /api/tasks`) contain none of A's data;
+- A's notifications do not reach B's WebSocket;
+- an `ack` with the id of A's notification changes nothing.
+
+**WebSocket notifications about overdue tasks and tasks due soon.** The clock is fixed:
+
+- on connect `overdue` and `due_soon` arrive;
+- tasks in `DONE` and tasks due more than three days ahead do not arrive;
+- the periodic check on fake timers sends a new notification;
+- `subscribe` turns off the chosen type;
+- after `ack` the notification does not arrive, also after a reconnect;
+- without a cookie the connection is closed with code `4401`.
+
+### 10.2. Additional tests
+
+- Validation error format: 400 with `details`.
+- `due` filter boundaries with a fixed date.
+- Case-insensitive Cyrillic search.
+
+### 10.3. How the tests work
+
+- **No network.** Google and GitHub are mocked at the HTTP level (for example, with `nock`) or by replacing the strategy in a Nest test module. The SSO test goes through the real callback endpoint.
+- **A separate database.** The tests have their own SQLite database, recreated before the run. The backend tests share one database, so the test files run one after another, not in parallel.
+- **Time under control.** "Today" is set by replacing `Clock`. The periodic check runs on fake timers or by calling the scheduler directly; the tests do not wait for real intervals.
+- **Frontend:** Vitest. The minimum is a task form validation test; the rest is optional.
+- **Running:** everything runs with one command, `npm run test`, from the root.
+
+---
+
+## 11. Environment variables
+
+The file `backend/.env`, template `backend/.env.example`.
+
+| Variable | Example | Purpose |
 |---|---|---|
-| `PORT` | `3000` | Порт бэкенда |
-| `FRONTEND_URL` | `http://localhost:4200` | Куда вернуть пользователя после входа. С ним сверяется `Origin` изменяющих запросов и WebSocket. Только `http` или `https` |
-| `DATABASE_URL` | `file:./dev.db` | Путь к базе SQLite |
-| `JWT_SECRET` | Случайная строка от 32 символов: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` | Подпись cookie сессии и `state` |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | — | OAuth-клиент Google |
-| `GOOGLE_CALLBACK_URL` | `http://localhost:4200/api/auth/google/callback` | Должен совпадать с настройкой в Google Cloud Console |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | — | OAuth App на GitHub |
-| `GITHUB_CALLBACK_URL` | `http://localhost:4200/api/auth/github/callback` | Должен совпадать с настройкой OAuth App |
-| `AUTH_TEST_LOGIN` | `false` | Включает `POST /api/auth/test-login` |
-| `NODE_ENV` | Не задана | `development`, `test` или `production`, другие значения не принимаются. `production` добавляет cookie флаг `Secure` и выключает тестовый вход |
-| `TZ` | Не задана | Часовой пояс для «сегодня», по умолчанию системный |
+| `PORT` | `3000` | Backend port |
+| `FRONTEND_URL` | `http://localhost:4200` | Where to send the user after sign-in. The `Origin` of state-changing requests and of the WebSocket is checked against it. Only `http` or `https` |
+| `DATABASE_URL` | `file:./dev.db` | Path to the SQLite database |
+| `JWT_SECRET` | A random string of at least 32 characters: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` | Signs the session cookie and `state` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | — | Google OAuth client |
+| `GOOGLE_CALLBACK_URL` | `http://localhost:4200/api/auth/google/callback` | Must match the setting in Google Cloud Console |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | — | GitHub OAuth App |
+| `GITHUB_CALLBACK_URL` | `http://localhost:4200/api/auth/github/callback` | Must match the OAuth App setting |
+| `AUTH_TEST_LOGIN` | `false` | Turns on `POST /api/auth/test-login` |
+| `NODE_ENV` | Not set | `development`, `test` or `production`; other values are rejected. `production` adds the `Secure` cookie flag and turns off test login |
+| `TZ` | Not set | Time zone for "today", the system one by default |
 
-Адрес callback указывает на порт фронтенда (4200): прокси передаёт запрос бэкенду, и cookie сразу ставится для адреса, с которым работает браузер.
-
----
-
-## 12. Обязательные разделы README
-
-1. Что нужно для запуска: Node.js 22.22.3+ или 24.15+ и npm. Если готовая сборка `better-sqlite3` не скачается (например, из-за прокси), понадобятся Visual Studio Build Tools.
-2. Быстрый старт: `npm install` → скопировать `backend/.env.example` в `backend/.env` и заполнить → `npm run db:migrate` → `npm run dev` → открыть `http://localhost:4200`. Отдельно — как запустить бэкенд и фронтенд по одному: задание просит инструкции для обеих частей.
-3. Настройка Google OAuth: в Google Cloud Console настроить OAuth consent screen (тип External, статус Testing, свой аккаунт в Test users — иначе Google не пустит), создать OAuth client типа Web application, указать redirect URI и scopes, вписать id и secret в `.env`.
-4. Настройка GitHub OAuth: создать OAuth App с Homepage URL `http://localhost:4200` и callback URL, вписать id и secret в `.env`.
-5. Переменные окружения — таблица из раздела 11.
-6. Тесты: команда `npm run test` и что покрыто.
-7. API: ссылка на Swagger UI `/api/docs` и краткая таблица эндпоинтов.
-8. WebSocket: адрес, авторизация, форматы всех сообщений, правила уведомлений, интервал проверки.
-9. Удаление списка: задачи удаляются вместе с ним.
-10. Тестовые данные: кнопка «Create sample data» или `POST /api/sample-data`.
-11. Часовой пояс: «сегодня» считается по часовому поясу сервера.
-12. Docker: не предоставляется, потому что на машине разработчика Docker недоступен.
-13. Development with Claude Code: как Claude Code использовался при разработке.
+The callback URL points to the frontend port (4200): the proxy passes the request to the backend, and the cookie is set right away for the origin the browser works with.
 
 ---
 
-## 13. Порядок реализации
+## 12. Required README sections
 
-Каждая фича делается целиком: бэкенд, фронтенд, тесты и README. Фича готова, когда выполнены критерии готовности из `CLAUDE.md`.
+1. What is needed to run it: Node.js 22.22.3+ or 24.15+ and npm. If the prebuilt `better-sqlite3` binary fails to download (for example, behind a proxy), Visual Studio Build Tools are needed.
+2. Quick start: `npm install` → copy `backend/.env.example` to `backend/.env` and fill it in → `npm run db:migrate` → `npm run dev` → open `http://localhost:4200`. Separately, how to run the backend and the frontend one at a time: the task asks for instructions for both parts.
+3. Google OAuth setup: in Google Cloud Console configure the OAuth consent screen (type External, status Testing, your own account in Test users, otherwise Google will not let you in), create an OAuth client of type Web application, set the redirect URI and the scopes, put the id and secret into `.env`.
+4. GitHub OAuth setup: create an OAuth App with Homepage URL `http://localhost:4200` and the callback URL, put the id and secret into `.env`.
+5. Environment variables: the table from section 11.
+6. Tests: the `npm run test` command and what is covered.
+7. API: a link to Swagger UI `/api/docs` and a short table of endpoints.
+8. WebSocket: the URL, authorization, the formats of all messages, the notification rules, the check interval.
+9. Deleting a list: its tasks are deleted with it.
+10. Sample data: the "Create sample data" button or `POST /api/sample-data`.
+11. Time zone: "today" is computed in the server's time zone.
+12. Docker: not provided, because Docker is not available on the developer's machine.
+13. Development with Claude Code: how Claude Code was used during development.
 
-| ID | Фича | Состав | Разделы spec |
+---
+
+## 13. Implementation order
+
+Each feature is done end to end: backend, frontend, tests and README. A feature is done when the definition of done in `CLAUDE.md` is met.
+
+| ID | Feature | Contents | Spec sections |
 |---|---|---|---|
-| F0 | Каркас | npm workspaces; Angular с Angular Material (тема, иконки, пустая оболочка); Nest; Prisma и SQLite с моделью User; `Clock`; exception filter; Swagger; прокси; ESLint и Prettier; по одному тесту в каждой части; корневые скрипты; `.env.example`; черновик README | 2, 3, 7.1, 7.2 |
-| F1 | Вход | Google и GitHub, cookie, `/me`, выход, тестовый вход, страница входа, guard'ы, interceptor; тесты SSO | 6, 9.1, 10.1 |
-| F2 | Списки | Создание, переименование, каскадное удаление; боковая панель, диалоги, пустое состояние; тесты создания и доступа к чужим данным | 5, 7.3, 9.2 |
-| F3 | Задачи | Создание, редактирование, удаление, быстрая смена статуса; поле `searchText` с первой миграции `Task`; диалог с валидацией; состояния загрузки; тестовые данные; тесты создания, доступа и валидации | 5, 7.3, 9.3, 9.6 |
-| F4 | Поиск и фильтры | Параметры запроса, панель фильтров, query-параметры, состояние «нет результатов»; вид «All tasks» (`GET /api/tasks`, маршрут `/tasks`, пункт в боковой панели); тесты границ дат, поиска по кириллице и изоляции `GET /api/tasks` | 7.3, 7.4, 9.1–9.4 |
-| F5 | Уведомления | `NotificationAck`, настройки в User, gateway, наборы уведомлений, `subscribe`, `ack`, панель, toast, индикатор соединения, переподключение; тесты WebSocket | 8, 9.5, 10.1 |
-| F6 | Доработка UI | Адаптивность и `MatSidenav` в режиме `over`, hover и focus, единые отступы, проверка всех пустых состояний и состояний загрузки | 9.2, 9.6, 9.7 |
-| F7 | Сдача | README целиком, проверка по чек-листу приёмки, чистый запуск по README | 12, 14 |
+| F0 | Skeleton | npm workspaces; Angular with Angular Material (theme, icons, empty shell); Nest; Prisma and SQLite with the User model; `Clock`; exception filter; Swagger; proxy; ESLint and Prettier; one test in each part; root scripts; `.env.example`; README draft | 2, 3, 7.1, 7.2 |
+| F1 | Sign-in | Google and GitHub, cookie, `/me`, sign-out, test login, sign-in page, guards, interceptor; SSO tests | 6, 9.1, 10.1 |
+| F2 | Lists | Create, rename, cascade delete; sidebar, dialogs, empty state; tests of creation and access to another user's data | 5, 7.3, 9.2 |
+| F3 | Tasks | Create, edit, delete, quick status change; the `searchText` field from the first `Task` migration; dialog with validation; loading states; sample data; tests of creation, access and validation | 5, 7.3, 9.3, 9.6 |
+| F4 | Search and filters | Query parameters, filter panel, filters in the address, the "no results" state; the "All tasks" view (`GET /api/tasks`, the `/tasks` route, a sidebar item); tests of date boundaries, Cyrillic search and `GET /api/tasks` isolation | 7.3, 7.4, 9.1–9.4 |
+| F5 | Notifications | `NotificationAck`, settings in User, gateway, notification sets, `subscribe`, `ack`, panel, toasts, connection indicator, reconnects; WebSocket tests | 8, 9.5, 10.1 |
+| F6 | UI polish | Responsiveness and `MatSidenav` in `over` mode, hover and focus, consistent spacing, a check of all empty and loading states | 9.2, 9.6, 9.7 |
+| F7 | Submission | Complete README, check against the acceptance checklist, clean run following the README | 12, 14 |
 
 ---
 
-## 14. Соответствие чек-листу приёмки
+## 14. Acceptance checklist mapping
 
-| Пункт чек-листа задания | Где выполняется |
+| Item of the task's checklist | Where it is done |
 |---|---|
-| Новый пользователь входит через Google и GitHub | F1, тест SSO |
-| Пользователь создаёт списки и задачи, пользуется поиском и фильтрами | F2–F4, в том числе «All tasks» по всем спискам |
-| Данные приватны, к чужому аккаунту доступа нет | Раздел 7.1, тесты доступа к чужим данным в F2, F3 и F5 |
-| Пока есть соединение, приходят уведомления о просроченных задачах и задачах с близким сроком | F5, тест WebSocket |
-| Хотя бы одно сообщение клиент → сервер меняет поведение сервера | `subscribe` и `ack`, раздел 8.5 |
-| Тесты проходят локально | `npm run test` |
-| По README другой разработчик запускает приложение, ничего не угадывая | F7: чистый запуск по README в новой папке |
+| A new user signs in with Google and GitHub | F1, SSO test |
+| A user creates lists and tasks and uses search and filters | F2–F4, including "All tasks" across all lists |
+| Data is private; there is no access to another account | Section 7.1, tests of access to another user's data in F2, F3 and F5 |
+| While connected, notifications about overdue tasks and tasks due soon arrive | F5, WebSocket test |
+| At least one client → server message changes the server's behavior | `subscribe` and `ack`, section 8.5 |
+| Tests pass locally | `npm run test` |
+| Another developer runs the app from the README without guessing | F7: a clean run following the README in a new folder |

@@ -9,8 +9,6 @@ import { ListsSidebar } from './lists-sidebar';
 
 const WORK: TaskList = { id: 1, name: 'Work', taskCount: 0, openTaskCount: 0 };
 
-// Боковая панель списков (spec 9.2, 9.3): переход на созданный список и
-// удаление только после подтверждения.
 describe('ListsSidebar', () => {
   const store = {
     lists: signal<TaskList[]>([WORK]),

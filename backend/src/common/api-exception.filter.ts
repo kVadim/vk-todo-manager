@@ -10,7 +10,6 @@ import type { ApiError } from '@vk-todo/shared';
 import type { Response } from 'express';
 import { ValidationException } from './validation.js';
 
-// Коды ошибок по HTTP-статусу (spec 7.2).
 const ERROR_CODES: Partial<Record<number, string>> = {
   400: 'VALIDATION_ERROR',
   401: 'UNAUTHORIZED',
@@ -19,8 +18,6 @@ const ERROR_CODES: Partial<Record<number, string>> = {
   409: 'CONFLICT',
 };
 
-// Приводит любую ошибку HTTP-запроса к формату spec 7.2. Ошибки WebSocket
-// сюда не попадают: gateway отвечает событием error сам (spec 8.4, F5).
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(ApiExceptionFilter.name);
@@ -32,7 +29,6 @@ export class ApiExceptionFilter implements ExceptionFilter {
     response.status(body.statusCode).json(body);
   }
 
-  // Выбирает статус, код и текст ответа по типу ошибки.
   private toApiError(exception: unknown): ApiError {
     if (exception instanceof ValidationException) {
       return {
@@ -43,8 +39,6 @@ export class ApiExceptionFilter implements ExceptionFilter {
       };
     }
 
-    // Ошибки middleware (например, битый JSON в body-parser) приходят не
-    // как HttpException, но со статусом 4xx — отдаём его, а не 500.
     const status =
       exception instanceof HttpException
         ? exception.getStatus()
@@ -58,8 +52,6 @@ export class ApiExceptionFilter implements ExceptionFilter {
       };
     }
 
-    // Всё остальное — 500 без стека и внутренних деталей (spec 7.2);
-    // подробности остаются только в логе сервера.
     this.logger.error(
       exception instanceof Error ? exception.stack : String(exception),
     );
@@ -72,8 +64,6 @@ export class ApiExceptionFilter implements ExceptionFilter {
   }
 }
 
-// Статус 4xx у ошибки, которая не HttpException (поле status или
-// statusCode, как у ошибок body-parser).
 function clientErrorStatus(exception: unknown): number | undefined {
   if (typeof exception !== 'object' || exception === null) {
     return undefined;
@@ -90,8 +80,6 @@ function clientErrorStatus(exception: unknown): number | undefined {
     : undefined;
 }
 
-// Текст ошибки. У HttpException ответ бывает строкой или объектом
-// { message }, где message — строка или массив строк.
 function messageOf(exception: unknown): string {
   if (!(exception instanceof HttpException)) {
     return exception instanceof Error ? exception.message : 'Bad request';

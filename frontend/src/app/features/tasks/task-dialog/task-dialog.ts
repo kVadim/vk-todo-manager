@@ -55,20 +55,14 @@ import { ListsStore } from '../../../core/lists.store';
 import { PRIORITY_OPTIONS, STATUS_OPTIONS } from '../task-options';
 import { TasksApi } from '../tasks-api';
 
-// Пределы полей (spec 5).
 const TITLE_MAX_LENGTH = 200;
 const DESCRIPTION_MAX_LENGTH = 5000;
 
 export interface TaskDialogData {
-  // Список, в который создаётся задача. Нет — создание из «All tasks»:
-  // список выбирается в диалоге (spec 9.3).
   listId?: number;
-  // Есть — редактирование этой задачи, нет — создание.
   task?: Task;
 }
 
-// Обязательное название с пределом длины — после обрезки пробелов, как на
-// сервере.
 const titleValidator: ValidatorFn = (control) => {
   const length = String(control.value).trim().length;
 
@@ -81,10 +75,6 @@ const titleValidator: ValidatorFn = (control) => {
     : null;
 };
 
-// Диалог New task и Edit task (spec 9.3). Сам сохраняет через TasksApi и
-// закрывается с сохранённой задачей. Ошибки 400 от сервера показывает у
-// полей (запрос помечен inlineValidationErrors), остальные ошибки — toast
-// от interceptor'а, диалог при этом остаётся открытым.
 @Component({
   imports: [
     MatButton,
@@ -106,7 +96,6 @@ const titleValidator: ValidatorFn = (control) => {
     MatSuffix,
     ReactiveFormsModule,
   ],
-  // Datepicker работает с обычным Date (spec 9.3).
   providers: [provideNativeDateAdapter()],
   selector: 'app-task-dialog',
   styleUrl: './task-dialog.scss',
@@ -120,17 +109,12 @@ export class TaskDialog {
   private readonly store = inject(ListsStore);
 
   readonly title: string = this.data.task ? 'Edit task' : 'New task';
-  // Поле List — только при создании без заданного списка. При
-  // редактировании его нет: перенос задачи не поддерживается (spec 7.3).
   readonly chooseList: boolean =
     !this.data.task && this.data.listId === undefined;
   readonly statusOptions = STATUS_OPTIONS;
   readonly priorityOptions = PRIORITY_OPTIONS;
 
   readonly form = new FormGroup({
-    // Обязательный выбор без значения по умолчанию: задача не попадёт в
-    // список случайно. Когда поля нет, оно отключено: не проверяется, и
-    // ошибка сервера для него уходит в общий текст, а не в скрытое поле.
     listId: new FormControl<number | null>(
       { value: this.data.listId ?? null, disabled: !this.chooseList },
       { validators: [Validators.required] },
@@ -155,15 +139,10 @@ export class TaskDialog {
     ),
   });
   readonly saving = signal(false);
-  // Ошибка сервера без поля в форме — над кнопками.
   readonly formError = signal<string | null>(null);
 
   readonly lists: Signal<TaskList[]> = this.store.lists;
 
-  // Приложение без Zone.js: события полей как сигналы (ввод, проверка,
-  // ошибка сервера), чтобы тексты ошибок и кнопка очистки даты
-  // пересчитывались. Показывать ли ошибку, решает MatFormField: после ухода
-  // с поля или попытки сохранить.
   readonly listError: Signal<string> = this.errorSignal(
     this.form.controls.listId,
     { required: 'Choose a list' },
@@ -195,7 +174,6 @@ export class TaskDialog {
     this.form.controls.dueDate.setValue(null);
   }
 
-  // Сохраняет и закрывает диалог. Пока запрос идёт, Save недоступна.
   async save(): Promise<void> {
     if (this.form.invalid || this.saving()) {
       return;
@@ -203,7 +181,6 @@ export class TaskDialog {
 
     const task = this.data.task;
     const changes = task ? this.changesOf(task) : null;
-    // Редактирование без изменений — просто закрыть.
     if (task && changes && Object.keys(changes).length === 0) {
       this.dialogRef.close(task);
       return;
@@ -224,8 +201,6 @@ export class TaskDialog {
     }
   }
 
-  // Список — заданный или выбранный в поле List. Валидная форма без него не
-  // бывает, но без проверки запрос ушёл бы с неверным адресом.
   private createTask(): Promise<Task> {
     const listId = this.form.controls.listId.value;
     if (listId === null) {
@@ -235,8 +210,6 @@ export class TaskDialog {
     return this.api.create(listId, this.values(), inlineValidationErrors());
   }
 
-  // Значения формы в виде запроса: название без пробелов по краям, дата —
-  // YYYY-MM-DD из локальных компонентов или null.
   private values(): CreateTaskRequest {
     const { title, description, status, priority, dueDate } =
       this.form.getRawValue();
@@ -250,8 +223,6 @@ export class TaskDialog {
     };
   }
 
-  // При редактировании отправляются только изменённые поля; очищенная дата
-  // уходит как dueDate: null (spec 7.3).
   private changesOf(task: Task): UpdateTaskRequest {
     const values = this.values();
     const changes: UpdateTaskRequest = {};
@@ -289,8 +260,6 @@ export class TaskDialog {
   }
 }
 
-// Открывает диалог: без задачи — создание в списке listId, с задачей —
-// редактирование. Возвращает сохранённую задачу или undefined.
 export function openTaskDialog(
   dialog: MatDialog,
   data: TaskDialogData,

@@ -2,13 +2,11 @@ import { ApiProperty } from '@nestjs/swagger';
 import type { TaskList } from '@vk-todo/shared';
 import type { List } from '../../generated/prisma/client.js';
 
-// Список со счётчиками задач — так его возвращает ListsService.
 export interface ListWithCounts extends List {
   taskCount: number;
   openTaskCount: number;
 }
 
-// Список в ответах API (spec 7.3) — класс нужен для схемы в Swagger.
 export class ListDto implements TaskList {
   @ApiProperty({ example: 7 })
   id: number;
@@ -23,7 +21,6 @@ export class ListDto implements TaskList {
   openTaskCount: number;
 }
 
-// Только поля из spec 7.3, без userId и служебных дат.
 export function toTaskList(list: ListWithCounts): TaskList {
   return {
     id: list.id,

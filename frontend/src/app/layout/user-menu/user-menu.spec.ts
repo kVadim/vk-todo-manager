@@ -12,7 +12,6 @@ const USER: AuthUser = {
   avatarUrl: 'https://example.com/a.png',
 };
 
-// Меню пользователя (spec 9.2): запасной вариант аватара и выход.
 describe('UserMenu', () => {
   const currentUser = signal<AuthUser | null>(USER);
   const auth = {

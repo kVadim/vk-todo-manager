@@ -7,8 +7,6 @@ import { ListDialog, type ListDialogData } from './list-dialog';
 
 const WORK: TaskList = { id: 1, name: 'Work', taskCount: 0, openTaskCount: 0 };
 
-// Диалог New list / Rename (spec 9.2): проверка названия после обрезки
-// пробелов, сохранение через store и поведение при ошибке.
 describe('ListDialog', () => {
   const store = {
     create: vi.fn<ListsStore['create']>(),
@@ -58,7 +56,6 @@ describe('ListDialog', () => {
   });
 
   it('updates the message when one error replaces another', () => {
-    // Статус поля остаётся INVALID, а текст ошибки должен смениться.
     const dialog = setup();
     const name = dialog.form.controls.name;
 

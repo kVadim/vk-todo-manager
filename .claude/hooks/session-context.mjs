@@ -12,8 +12,6 @@ const planFile = path.join(projectDir, 'docs', 'implementation-plan.md');
 const isStep = (line) => /^- \[[ x]\] /.test(line);
 const isOpenStep = (line) => line.startsWith('- [ ] ');
 
-// Делит строки на части по заголовкам с данным префиксом ('## ' или
-// '### '). Строки до первого заголовка возвращаются отдельно как intro.
 function splitByHeading(lines, prefix) {
   const intro = [];
   const parts = [];
@@ -29,7 +27,6 @@ function splitByHeading(lines, prefix) {
   return { intro, parts };
 }
 
-// Заголовок, счётчик и невыполненные шаги одной части плана.
 function describe(heading, body) {
   const steps = body.filter(isStep);
   const open = steps.filter(isOpenStep);
@@ -53,15 +50,11 @@ function buildContext(text) {
     'Work on the first remaining step only (CLAUDE.md, Workflow).';
   const { intro, parts: subsections } = splitByHeading(current.body, '### ');
 
-  // Раздел без подразделов (например, 6): выводим его целиком.
   if (subsections.length === 0) {
     return [header, '', ...describe(current.heading, current.body)].join('\n');
   }
 
-  // Раздел с подразделами (например, 7 с F1–F5): заголовок раздела, его
-  // вводный текст и только первый подраздел с невыполненными шагами.
   const subsection = subsections.find((part) => part.body.some(isOpenStep));
-  // Невыполненные шаги только под заголовком раздела, до подразделов.
   if (!subsection) {
     return [header, '', ...describe(current.heading, intro)].join('\n');
   }
@@ -81,6 +74,6 @@ function buildContext(text) {
 try {
   console.log(buildContext(readFileSync(planFile, 'utf8')));
 } catch {
-  // Нет файла плана — просто ничего не добавляем в контекст.
+  // Never block the session start.
 }
 process.exit(0);

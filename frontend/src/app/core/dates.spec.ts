@@ -1,7 +1,5 @@
 import { formatDueDate, fromIsoDate, toIsoDate } from './dates';
 
-// Даты YYYY-MM-DD по локальным компонентам (spec 9.3): день не сдвигается
-// ни при переводе в строку, ни обратно.
 describe('dates', () => {
   it('builds YYYY-MM-DD from local parts late in the day', () => {
     expect(toIsoDate(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');

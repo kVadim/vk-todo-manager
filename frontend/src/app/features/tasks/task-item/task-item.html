@@ -3,8 +3,6 @@
     <span class="task-item__title">{{ task().title }}</span>
 
     <div class="task-item__meta">
-      <!-- Метка приоритета, не кнопка: chip без действий. Высокий
-           приоритет выделен цветом темы, но подпись есть всегда. -->
       <mat-chip-set [attr.aria-label]="'Priority: ' + priorityLabel()">
         <mat-chip disableRipple [highlighted]="task().priority === 'HIGH'">
           {{ priorityLabel() }}
@@ -19,8 +17,6 @@
           <mat-icon class="task-item__due-icon">
             {{ isOverdue() ? 'warning' : 'event' }}
           </mat-icon>
-          <!-- Просрочка не только цветом и иконкой: экранный диктор
-               прочитает слово. -->
           @if (isOverdue()) {
             <span class="cdk-visually-hidden">Overdue:</span>
           }

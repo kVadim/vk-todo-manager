@@ -7,11 +7,8 @@ import type {
 } from '@vk-todo/shared';
 import { DUE_OPTIONS, PRIORITY_OPTIONS, STATUS_OPTIONS } from './task-options';
 
-// Предел длины поиска, как на сервере (spec 7.4).
 export const SEARCH_MAX_LENGTH = 200;
 
-// Query-параметры адреса страницы задач (spec 9.1). Значения приходят из
-// адреса как есть: строка, массив (параметр повторён) или ничего.
 export interface TaskQueryParams {
   q?: unknown;
   status?: unknown;
@@ -19,9 +16,6 @@ export interface TaskQueryParams {
   due?: unknown;
 }
 
-// Фильтры из адреса. Значения не из допустимого набора игнорируются, как
-// будто параметра нет: иначе ссылка с ?status=FOO давала бы ошибку 400.
-// q обрезается по краям и до 200 символов, due=all равен отсутствию.
 export function parseTaskQuery(params: TaskQueryParams): TaskQuery {
   const search =
     typeof params.q === 'string'
@@ -39,7 +33,6 @@ export function parseTaskQuery(params: TaskQueryParams): TaskQuery {
   };
 }
 
-// Фильтры в адрес страницы: только заданные, поиск — под именем q.
 export function toQueryParams(query: TaskQuery): Params {
   return withoutEmpty({
     q: query.search,
@@ -49,7 +42,6 @@ export function toQueryParams(query: TaskQuery): Params {
   });
 }
 
-// Фильтры в параметры запроса к API (spec 7.4).
 export function toApiParams(query: TaskQuery): Record<string, string> {
   return withoutEmpty({
     search: query.search,
@@ -59,8 +51,6 @@ export function toApiParams(query: TaskQuery): Record<string, string> {
   });
 }
 
-// Задан ли поиск или хотя бы один фильтр: от этого зависят кнопка
-// «Reset filters» и пустое состояние «No tasks match» (spec 9.4, 9.6).
 export function hasFilters(query: TaskQuery): boolean {
   return Object.keys(toApiParams(query)).length > 0;
 }

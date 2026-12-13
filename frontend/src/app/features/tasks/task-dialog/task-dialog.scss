@@ -1,4 +1,3 @@
-// Поля друг под другом на всю ширину диалога.
 .task-dialog__content {
   display: flex;
   flex-direction: column;
@@ -10,13 +9,11 @@
   }
 }
 
-// Status и Priority — в одну строку.
 .task-dialog__row {
   display: flex;
   gap: 1rem;
 }
 
-// Ошибка сервера, у которой нет поля в форме.
 .task-dialog__error {
   margin: 0;
   color: var(--mat-sys-error);

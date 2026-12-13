@@ -36,8 +36,6 @@ const SETTINGS: NotificationSettings = {
   intervalSec: 60,
 };
 
-// Панель уведомлений (spec 9.5, 9.6) с настоящим шаблоном: группы, пустое
-// состояние, ack и настройки через subscribe.
 describe('NotificationPanel', () => {
   const status = signal<ConnectionStatus>('live');
   const notifications = signal<NotificationItem[]>([]);

@@ -1,52 +1,52 @@
-# F3 — задачи
+# F3 — tasks
 
-План фичи F3 из spec 13. Разделы spec:
+Plan of feature F3 from spec 13. Spec sections:
 
-- 4, решение 4 — каскадное удаление;
-- 5 — модель `Task`;
-- 7.1–7.3 — эндпоинты задач, счётчики, тестовые данные;
-- 7.4 — только сортировка; фильтры и поиск — F4;
-- 9.3 — строка задачи, диалог, удаление;
-- 9.6 — «Список без задач» и «Нет списков»: кнопка «Create sample data»;
-- 10.1 и 10.2 — тесты.
+- 4, decision 4: cascade deletion;
+- 5: the `Task` model;
+- 7.1–7.3: task endpoints, counters, sample data;
+- 7.4: sorting only; filters and search are F4;
+- 9.3: task row, dialog, deletion;
+- 9.6: "List without tasks" and "No lists": the "Create sample data" button;
+- 10.1 and 10.2: tests.
 
-Требования: 2.3 (задачи), 3 (диалог создания и редактирования, проверка формы, пустые состояния, загрузка), 4 (авторизация, проверка ввода), 5 (тестовые данные), 6 (тесты), 7 (README). Архитектура: [00-architecture.md](00-architecture.md), 2.1–2.3, 3.1–3.2.
+Requirements: 2.3 (tasks), 3 (create and edit dialog, form validation, empty states, loading), 4 (authorization, input validation), 5 (sample data), 6 (tests), 7 (README). Architecture: [00-architecture.md](00-architecture.md), 2.1–2.3, 3.1–3.2.
 
 ---
 
-## 1. Объём
+## 1. Scope
 
-**Входит**
+**In scope**
 
-- Модель `Task` с полем `searchText` в первой же миграции и каскадом `List → Task`.
-- Эндпоинты задач:
-  - `GET` и `POST /api/lists/:listId/tasks`, `PATCH` и `DELETE /api/tasks/:id`;
-  - сортировка по spec 7.4.
-- Счётчики `taskCount` и `openTaskCount` во всех ответах со списками.
+- The `Task` model with the `searchText` field in its very first migration and a `List → Task` cascade.
+- Task endpoints:
+  - `GET` and `POST /api/lists/:listId/tasks`, `PATCH` and `DELETE /api/tasks/:id`;
+  - sorting per spec 7.4.
+- `taskCount` and `openTaskCount` counters in every response with lists.
 - `POST /api/sample-data`.
-- Фронтенд:
-  - страница списка со строками задач, быстрая смена статуса, диалог задачи с проверкой и ошибками сервера у полей;
-  - удаление с подтверждением;
-  - пустое состояние, загрузка, ошибка с Retry;
-  - счётчик в боковой панели, число задач в подтверждении удаления списка, кнопка «Create sample data».
-- Тесты, README.
+- Frontend:
+  - a list page with task rows, quick status change, a task dialog with validation and server errors shown at the fields;
+  - deletion with confirmation;
+  - empty state, loading, an error with Retry;
+  - a counter in the sidebar, the task count in the delete-list confirmation, a "Create sample data" button.
+- Tests, README.
 
-**Не входит**
+**Out of scope**
 
-| Что | Когда |
+| What | When |
 |---|---|
-| Параметры `search`, `status`, `priority`, `due`; `GET /api/tasks`; маршрут `/tasks` | F4 |
-| Выбор списка в диалоге (только в «All tasks»); название списка в строке задачи | F4 |
-| Уведомления | F5 |
-| Строки задач карточками на узком экране | F6 |
+| The `search`, `status`, `priority`, `due` parameters; `GET /api/tasks`; the `/tasks` route | F4 |
+| A list select in the dialog (only in "All tasks"); the list name in the task row | F4 |
+| Notifications | F5 |
+| Task rows as cards on a narrow screen | F6 |
 
-В F3 `GET /api/lists/:listId/tasks` возвращает все задачи списка в порядке spec 7.4. Параметры запроса он пока не читает.
+In F3 `GET /api/lists/:listId/tasks` returns all tasks of the list in the order of spec 7.4. It does not read query parameters yet.
 
 ---
 
-## 2. База данных
+## 2. Database
 
-Миграция `npx prisma migrate dev --name add_task`:
+The migration `npx prisma migrate dev --name add_task`:
 
 ```prisma
 model Task {
@@ -69,289 +69,289 @@ model Task {
 }
 ```
 
-- В `User` и `List` добавляется обратная связь `tasks Task[]`.
-- `userId` дублирует владельца списка (spec 5). Сервис берёт его из списка, проверенного `findOwned()`, а не из запроса.
-- Каскад `List → Task` работает, потому что внешние ключи в `better-sqlite3` включены (проверено в F2). Удаление списка удаляет его задачи (spec 4, решение 4).
-- `searchText` — `title` и `description` через перевод строки, `toLowerCase()`. Поле `NOT NULL` с первой миграции, его заполняет сервис (spec 5). Поиск по нему — в F4.
+- `User` and `List` get the back relation `tasks Task[]`.
+- `userId` duplicates the list owner (spec 5). The service takes it from the list checked by `findOwned()`, not from the request.
+- The `List → Task` cascade works because foreign keys are on in `better-sqlite3` (verified in F2). Deleting a list deletes its tasks (spec 4, decision 4).
+- `searchText` is `title` and `description` joined by a newline, `toLowerCase()`. The field is `NOT NULL` from the first migration, and the service fills it (spec 5). Searching it is F4.
 
 ---
 
-## 3. Бэкенд
+## 3. Backend
 
-### 3.1. Файлы
+### 3.1. Files
 
 ```
 src/tasks/
-  tasks.module.ts         импортирует ListsModule, экспортирует TasksService
-  tasks.controller.ts     /api/lists/:listId/tasks и /api/tasks/:id
+  tasks.module.ts         imports ListsModule, exports TasksService
+  tasks.controller.ts     /api/lists/:listId/tasks and /api/tasks/:id
   tasks.service.ts        findInList, create, update, remove; searchText
-  task-order.ts           compareTasks() — сортировка spec 7.4, чистая функция
-  search-text.ts          toSearchText() — значение searchText
+  task-order.ts           compareTasks() — the spec 7.4 order, a pure function
+  search-text.ts          toSearchText() — the searchText value
   task-values.ts          TASK_STATUSES, TASK_PRIORITIES (satisfies readonly TaskStatus[])
   dto/create-task.dto.ts, dto/update-task.dto.ts, dto/task.dto.ts
 src/sample-data/
   sample-data.module.ts, sample-data.controller.ts, sample-data.service.ts
 src/common/
-  is-calendar-date.ts     декоратор: строка YYYY-MM-DD и настоящая дата (2026-02-30 — нет)
-  is-present.ts           условие для @ValidateIf: null проверяется, undefined — нет
-  trim.ts                 функция для @Transform(trim), общая для списков и задач
-src/lists/                счётчики в ответах (lists.service.ts, dto/list.dto.ts)
+  is-calendar-date.ts     decorator: a YYYY-MM-DD string and a real date (2026-02-30 is not)
+  is-present.ts           condition for @ValidateIf: null is validated, undefined is not
+  trim.ts                 function for @Transform(trim), shared by lists and tasks
+src/lists/                counters in responses (lists.service.ts, dto/list.dto.ts)
 ```
 
-### 3.2. Эндпоинты
+### 3.2. Endpoints
 
-| Метод | Путь | Тело | Ответ |
+| Method | Path | Body | Response |
 |---|---|---|---|
-| GET | `/api/lists/:listId/tasks` | — | 200: задачи списка в порядке spec 7.4; чужой список — 404 |
-| POST | `/api/lists/:listId/tasks` | `{ title, description?, status?, priority?, dueDate? }` | 201: задача; чужой список — 404 |
-| PATCH | `/api/tasks/:id` | Любое подмножество полей задачи | 200: задача; чужая — 404 |
-| DELETE | `/api/tasks/:id` | — | 204; чужая — 404 |
-| POST | `/api/sample-data` | — | 201: созданные списки со счётчиками; 409 `CONFLICT`, если списки уже есть |
+| GET | `/api/lists/:listId/tasks` | — | 200: the list's tasks in the order of spec 7.4; another user's list gives 404 |
+| POST | `/api/lists/:listId/tasks` | `{ title, description?, status?, priority?, dueDate? }` | 201: the task; another user's list gives 404 |
+| PATCH | `/api/tasks/:id` | Any subset of the task fields | 200: the task; another user's task gives 404 |
+| DELETE | `/api/tasks/:id` | — | 204; another user's task gives 404 |
+| POST | `/api/sample-data` | — | 201: the created lists with counters; 409 `CONFLICT` if the user already has lists |
 
-Задача в ответе — как в примере spec 7.3: `{ id, listId, title, description, status, priority, dueDate, createdAt, updatedAt }`. Без `userId` и `searchText`.
+A task in a response is as in the spec 7.3 example: `{ id, listId, title, description, status, priority, dueDate, createdAt, updatedAt }`. No `userId` or `searchText`.
 
-### 3.3. Проверка ввода
+### 3.3. Input validation
 
-- **`title`** — обрезка пробелов, затем от 1 до 200 символов.
-- **`description`** — строка до 5000 символов, хранится как есть, по умолчанию `""`.
-- **`status`** — `TODO`, `IN_PROGRESS` или `DONE`; **`priority`** — `LOW`, `MEDIUM` или `HIGH`. Проверка через `@IsIn(...)`, массивы сверены с типами `shared/` через `satisfies` (правило `backend.md`).
-- **`dueDate`** — `YYYY-MM-DD` и настоящая дата. `2026-13-01`, `2026-02-30` и `1/12/2026` дают 400.
-- **`null` в `PATCH`** (spec 7.3):
-  - `dueDate: null` очищает срок;
-  - `null` в `title`, `description`, `status` или `priority` даёт 400. Для этих полей вместо `@IsOptional()` (он пропускает `null`) стоит `@ValidateIf((_, v) => v !== undefined)`.
-- **Лишние поля, в том числе `listId`, `userId` и `id`,** дают 400 через глобальный `ValidationPipe`. Перенос задачи в другой список не поддерживается.
-- **`:listId` и `:id`** проверяет `ParseIdPipe` из F2.
+- **`title`**: whitespace trimmed, then 1 to 200 characters.
+- **`description`**: a string of up to 5000 characters, stored as is, `""` by default.
+- **`status`**: `TODO`, `IN_PROGRESS` or `DONE`; **`priority`**: `LOW`, `MEDIUM` or `HIGH`. Checked with `@IsIn(...)`; the arrays are matched against the `shared/` types with `satisfies` (the `backend.md` rule).
+- **`dueDate`**: `YYYY-MM-DD` and a real date. `2026-13-01`, `2026-02-30` and `1/12/2026` give 400.
+- **`null` in `PATCH`** (spec 7.3):
+  - `dueDate: null` clears the due date;
+  - `null` in `title`, `description`, `status` or `priority` gives 400. These fields use `@ValidateIf((_, v) => v !== undefined)` instead of `@IsOptional()` (which lets `null` through).
+- **Extra fields, including `listId`, `userId` and `id`,** give 400 through the global `ValidationPipe`. Moving a task to another list is not supported.
+- **`:listId` and `:id`** are checked by `ParseIdPipe` from F2.
 
-### 3.4. Правила сервиса
+### 3.4. Service rules
 
-- **Каждый запрос Prisma к задачам содержит `userId` в `where`.**
-  - Для `GET` и `POST` по списку сначала вызывается `ListsService.findOwned(userId, listId)`: чужой список даёт 404.
-  - `update` и `remove` работают с `where: { id, userId }`, а P2025 превращается в 404 через `orNotFound()`.
-- **`searchText` пересчитывается при создании и при каждом изменении `title` или `description`.** Если меняется только одно из двух полей, второе берётся из текущей задачи: сервис сначала читает задачу владельца (404, если её нет), потом обновляет.
-- **Сортировка — в коде, функцией `compareTasks()`:**
-  1. сначала задачи не в `DONE`;
-  2. по `dueDate` по возрастанию, задачи без срока в конце;
-  3. по приоритету: `HIGH`, `MEDIUM`, `LOW`;
-  4. по `createdAt`, затем по `id`.
+- **Every Prisma query on tasks has `userId` in `where`.**
+  - For `GET` and `POST` on a list, `ListsService.findOwned(userId, listId)` is called first: another user's list gives 404.
+  - `update` and `remove` use `where: { id, userId }`, and P2025 becomes 404 through `orNotFound()`.
+- **`searchText` is recomputed on creation and on every change of `title` or `description`.** If only one of the two fields changes, the other comes from the current task: the service first reads the owner's task (404 if missing), then updates it.
+- **Sorting is done in code by `compareTasks()`:**
+  1. tasks not in `DONE` first;
+  2. by `dueDate` ascending, tasks without a due date last;
+  3. by priority: `HIGH`, `MEDIUM`, `LOW`;
+  4. by `createdAt`, then by `id`.
 
-  Статус и приоритет — строки, в базе их порядок неверный (spec 7.4).
-- **Счётчики в списках.**
-  - Один запрос `task.groupBy({ by: ['listId', 'status'], where: { userId } })` даёт `taskCount` (все задачи) и `openTaskCount` (не в `DONE`) сразу для всех списков пользователя.
-  - Счётчики есть в `GET`, `POST` и `PATCH /api/lists`. У нового списка это `0` и `0`.
-- **Тестовые данные** (spec 7.3). `SampleDataService` создаёт данные через `ListsService` и `TasksService`, не в обход проверок и `searchText`.
-  - Списки Work и Personal, 10 задач.
-  - Сроки от `Clock.today()` через `addDays`:
-    - 2 просроченные: −3 и −1 день, обе не в `DONE`;
-    - 1 на сегодня;
-    - 2 в ближайшие три дня: +1 и +3;
-    - 2 на неделе: +5 и +6;
-    - 3 позже (+14) или без срока, одна из них в `DONE`.
-  - Статусы и приоритеты разные.
-  - Если у пользователя уже есть хотя бы один список — 409 `CONFLICT`.
-  - Одновременные двойные запросы не блокируются: кнопка недоступна, пока идёт запрос, а дубль тестовых данных безвреден.
+  Status and priority are strings, so their order in the database is wrong (spec 7.4).
+- **Counters in lists.**
+  - One query `task.groupBy({ by: ['listId', 'status'], where: { userId } })` gives `taskCount` (all tasks) and `openTaskCount` (not in `DONE`) for all of the user's lists at once.
+  - The counters are in `GET`, `POST` and `PATCH /api/lists`. A new list has `0` and `0`.
+- **Sample data** (spec 7.3). `SampleDataService` creates the data through `ListsService` and `TasksService`, without bypassing the checks and `searchText`.
+  - Lists Work and Personal, 10 tasks.
+  - Due dates from `Clock.today()` with `addDays`:
+    - 2 overdue: −3 and −1 days, neither in `DONE`;
+    - 1 due today;
+    - 2 in the next three days: +1 and +3;
+    - 2 this week: +5 and +6;
+    - 3 later (+14) or without a due date, one of them in `DONE`.
+  - Different statuses and priorities.
+  - If the user already has at least one list, 409 `CONFLICT`.
+  - Concurrent double requests are not blocked: the button is disabled while the request runs, and duplicate sample data is harmless.
 
 ### 3.5. `shared/`
 
 - `TaskStatus`, `TaskPriority`.
-- `Task` — задача в ответах API.
-- `CreateTaskRequest`, `UpdateTaskRequest`; в `UpdateTaskRequest` поле `dueDate` может быть `null`.
-- `TaskList` получает `taskCount` и `openTaskCount`.
+- `Task`: a task in API responses.
+- `CreateTaskRequest`, `UpdateTaskRequest`; in `UpdateTaskRequest` `dueDate` can be `null`.
+- `TaskList` gets `taskCount` and `openTaskCount`.
 
 ---
 
-## 4. Фронтенд
+## 4. Frontend
 
-### 4.1. Файлы
+### 4.1. Files
 
 ```
-core/dates.ts                        Date ↔ YYYY-MM-DD по локальным компонентам, todayIsoDate()
-core/lists.store.ts                  + refresh(): перезагрузка без полосы загрузки (счётчики),
-                                     createSampleData(); create/rename с INLINE_VALIDATION_ERRORS
+core/dates.ts                        Date ↔ YYYY-MM-DD from local date parts, todayIsoDate()
+core/lists.store.ts                  + refresh(): reload without the progress bar (counters),
+                                     createSampleData(); create/rename with INLINE_VALIDATION_ERRORS
 core/form-errors.ts                  applyServerErrors(), errorText(), validationDetails()
-core/http-context.ts                 + токен INLINE_VALIDATION_ERRORS (раздел 4.4)
-core/error.interceptor.ts            не показывает toast на 400 с details для запросов с этим токеном
+core/http-context.ts                 + the INLINE_VALIDATION_ERRORS token (section 4.4)
+core/error.interceptor.ts            shows no toast on a 400 with details for requests with this token
 features/tasks/tasks-api.ts          TasksApi: create, update, remove (HTTP)
-features/tasks/task-options.ts       статусы и приоритеты с подписями (satisfies TaskStatus[])
-features/tasks/task-list-page/       список задач (заготовка из F2 становится настоящей)
-features/tasks/task-item/            строка задачи
-features/tasks/task-dialog/          диалог New task и Edit task
-features/lists/home-page/            + кнопка «Create sample data»
-layout/lists-sidebar/                + счётчик openTaskCount, число задач в подтверждении
-styles.scss                          + класс cdk-visually-hidden (миксин CDK) для скрытых подписей
+features/tasks/task-options.ts       statuses and priorities with labels (satisfies TaskStatus[])
+features/tasks/task-list-page/       task list (the F2 stub becomes real)
+features/tasks/task-item/            task row
+features/tasks/task-dialog/          New task and Edit task dialog
+features/lists/home-page/            + the "Create sample data" button
+layout/lists-sidebar/                + the openTaskCount counter, the task count in the confirmation
+styles.scss                          + the cdk-visually-hidden class (CDK mixin) for hidden labels
 ```
 
 ### 4.2. `TaskListPage` (`/lists/:listId`)
 
-- **Шапка:** `h1` с названием списка и кнопка «New task».
-- **Загрузка задач** — `httpResource` (стабилен в Angular 22):
-  - адрес строится только из числового `id` списка из `ListsStore` (замечание `security-reviewer` в F2, архитектура 3.2);
-  - пока списка в store нет, запрос не отправляется.
-- **Состояния (spec 9.6):**
-  - пока идёт загрузка — `MatProgressBar` над списком задач;
-  - пусто — `EmptyState` «No tasks yet» с кнопкой «New task»;
-  - ошибка — текст «Tasks could not be loaded» и кнопка «Retry»; toast показывает interceptor.
-- **Задачи** — `ul` из `TaskItem`.
-- **После создания, изменения, смены статуса или удаления** страница перезагружает задачи (порядок снова считает сервер) и вызывает `ListsStore.refresh()` (счётчики в боковой панели).
-- **Если сервер ответил 404** (список удалили в другой вкладке): `ListsStore.refresh()`, список пропадает из store, и страница уходит на `/` по правилу F2.
+- **Header:** an `h1` with the list name and a "New task" button.
+- **Loading tasks** with `httpResource` (stable in Angular 22):
+  - the URL is built only from the numeric list `id` from `ListsStore` (`security-reviewer` finding in F2, architecture 3.2);
+  - while the list is not in the store, no request is sent.
+- **States (spec 9.6):**
+  - while loading, a `MatProgressBar` above the task list;
+  - empty: an `EmptyState` "No tasks yet" with a "New task" button;
+  - error: the text "Tasks could not be loaded" and a "Retry" button; the interceptor shows a toast.
+- **Tasks** are a `ul` of `TaskItem`.
+- **After creating, changing, changing the status of or deleting a task** the page reloads the tasks (the server computes the order again) and calls `ListsStore.refresh()` (the sidebar counters).
+- **If the server answers 404** (the list was deleted in another tab): `ListsStore.refresh()`, the list disappears from the store, and the page goes to `/` by the F2 rule.
 
 ### 4.3. `TaskItem` (spec 9.3)
 
-- **Название.** Выполненные задачи приглушены: цвет `--mat-sys-on-surface-variant` и зачёркивание.
-- **Приоритет** — неинтерактивная метка `MatChip`.
-- **Срок** — дата вида `Dec 14` или `Dec 14, 2027`, если год не текущий. Дата собирается из локальных компонентов, без `toISOString()`.
-  - Просроченная (`dueDate < сегодня` и статус не `DONE`) — цвет ошибки и иконка.
-  - «Сегодня» на фронтенде — локальная дата браузера. Сервер и браузер в одном поясе (spec 4, решение 7).
-- **Статус** — компактный `MatSelect` в строке с `aria-label` «Status of <название>». Изменение сразу отправляет `PATCH { status }`.
-- **Кнопки-иконки Edit и Delete** с `aria-label` «Edit <название>» и «Delete <название>».
+- **Title.** Completed tasks are muted: color `--mat-sys-on-surface-variant` and strikethrough.
+- **Priority**: a non-interactive `MatChip` label.
+- **Due date**: a date like `Dec 14`, or `Dec 14, 2027` if the year is not the current one. The date is built from local date parts, without `toISOString()`.
+  - Overdue (`dueDate < today` and the status is not `DONE`): error color and an icon.
+  - "Today" on the frontend is the browser's local date. The server and the browser are in the same time zone (spec 4, decision 7).
+- **Status**: a compact `MatSelect` in the row with `aria-label` "Status of <title>". A change sends `PATCH { status }` right away.
+- **Edit and Delete icon buttons** with `aria-label` "Edit <title>" and "Delete <title>".
 
 ### 4.4. `TaskDialog` (spec 9.3)
 
-- **Поля:**
-  - Title — обязательно, до 200 символов после обрезки;
-  - Description — `textarea`, до 5000 символов;
-  - Status и Priority — `MatSelect`, по умолчанию `TODO` и `MEDIUM`;
-  - Due date — `MatDatepicker` с `provideNativeDateAdapter()` и кнопкой очистки в поле. Дата уходит как `YYYY-MM-DD` из локальных компонентов. Очищенная дата при редактировании отправляется как `dueDate: null`.
-- **Ошибки:**
-  - под полем после ухода с поля или попытки сохранить;
-  - пока идёт сохранение, Save недоступна;
-  - текст ошибки — `computed` от сигналов значений полей, как исправили в F2.
-- **Ошибки сервера у полей (решение по архитектуре 3.2 «как не показывать 400 дважды»):**
-  - запросы диалогов помечаются токеном `INLINE_VALIDATION_ERRORS`;
-  - на ответ 400 `VALIDATION_ERROR` с `details` interceptor для них toast не показывает, а диалог ставит каждую ошибку у своего поля;
-  - ошибку для поля, которого нет в форме, диалог показывает общим текстом над кнопками;
-  - 401 и остальные ошибки обрабатываются как обычно.
-  - Тот же токен получает `ListDialog` из F2.
-- **Edit** открывает диалог с текущими значениями задачи и отправляет только изменённые поля.
+- **Fields:**
+  - Title: required, up to 200 characters after trimming;
+  - Description: a `textarea`, up to 5000 characters;
+  - Status and Priority: `MatSelect`, `TODO` and `MEDIUM` by default;
+  - Due date: `MatDatepicker` with `provideNativeDateAdapter()` and a clear button in the field. The date is sent as `YYYY-MM-DD` built from local date parts. A cleared date is sent as `dueDate: null` when editing.
+- **Errors:**
+  - under the field after leaving the field or trying to save;
+  - Save is disabled while saving;
+  - the error text is a `computed` of the field value signals, as fixed in F2.
+- **Server errors at the fields (the decision on architecture 3.2, "how not to show a 400 twice"):**
+  - dialog requests are marked with the `INLINE_VALIDATION_ERRORS` token;
+  - on a 400 `VALIDATION_ERROR` response with `details` the interceptor shows no toast for them, and the dialog puts each error at its field;
+  - an error for a field that is not in the form is shown by the dialog as a general text above the buttons;
+  - 401 and other errors are handled as usual.
+  - `ListDialog` from F2 gets the same token.
+- **Edit** opens the dialog with the task's current values and sends only the changed fields.
 
-### 4.5. Остальное
+### 4.5. Other
 
-- **Удаление задачи:** `ConfirmDialog` с текстом `Delete "<title>"?`.
-- **Удаление списка** (spec 9.3): `Delete "Work" and its 12 tasks?`; для одной задачи — `its 1 task`; без задач — `Delete "Work"?`.
-- **Счётчик в боковой панели** — `openTaskCount` справа от названия, только если он больше 0. Для экранных дикторов к числу добавляется скрытая подпись «open tasks».
-- **Кнопка «Create sample data» на `HomePage`** рядом с «Create list» (spec 9.6):
-  - `POST /api/sample-data`, затем `ListsStore.load()`, и главная переходит на первый список;
-  - пока идёт запрос, кнопка недоступна;
-  - 409 показывает toast с текстом сервера.
+- **Deleting a task:** a `ConfirmDialog` with the text `Delete "<title>"?`.
+- **Deleting a list** (spec 9.3): `Delete "Work" and its 12 tasks?`; for one task, `its 1 task`; without tasks, `Delete "Work"?`.
+- **The sidebar counter**: `openTaskCount` to the right of the name, only if it is greater than 0. For screen readers a hidden label "open tasks" is added to the number.
+- **The "Create sample data" button on `HomePage`**, next to "Create list" (spec 9.6):
+  - `POST /api/sample-data`, then `ListsStore.load()`, and the home page goes to the first list;
+  - the button is disabled while the request runs;
+  - 409 shows a toast with the server's text.
 
 ---
 
 ## 5. WebSocket
 
-Без изменений. Уведомления по задачам — F5.
+No changes. Task notifications are F5.
 
 ---
 
-## 6. Тесты
+## 6. Tests
 
-**Бэкенд** (агент `test-writer`)
+**Backend** (the `test-writer` agent)
 
 `test/tasks.e2e-spec.ts`:
 
-- **Обязательный тест spec 10.1, вторая часть:** пользователь создаёт список, затем задачу, и задача видна в `GET /api/lists/:id/tasks` со значениями по умолчанию: `TODO`, `MEDIUM`, `""`, `dueDate: null`.
-- **Изменение:**
-  - `PATCH` нескольких полей;
-  - `dueDate: null` очищает срок;
-  - `DELETE` даёт 204, затем 404.
-- **Формат ошибок валидации (spec 10.2):** 400 `VALIDATION_ERROR` с `details` для:
-  - пустого `title`, `title` из пробелов, 201 символа;
-  - `description` длиннее 5000;
-  - неизвестных `status` и `priority`;
-  - неверных `dueDate`;
-  - `null` в `title`, `description`, `status`, `priority`;
-  - `listId` и других лишних полей в `PATCH`.
-- **Чужие задачи (spec 10.1),** пользователи A и B:
-  - B получает 404 на `GET` задач списка A, на `POST` в список A, на `PATCH` и `DELETE` задачи A;
-  - задачи A после этого не изменились.
-- **Сортировка по spec 7.4** на наборе задач с разными статусами, сроками и приоритетами.
-- **Счётчики** `taskCount` и `openTaskCount` в `GET /api/lists` и в ответе `PATCH /api/lists/:id`.
-- **Каскад:** удаление списка удаляет его задачи.
-- **`searchText`** заполняется и обновляется в нижнем регистре, в том числе для кириллицы (`Привет` → `привет`).
+- **The required test of spec 10.1, second part:** a user creates a list, then a task, and the task appears in `GET /api/lists/:id/tasks` with the defaults `TODO`, `MEDIUM`, `""`, `dueDate: null`.
+- **Changes:**
+  - `PATCH` of several fields;
+  - `dueDate: null` clears the due date;
+  - `DELETE` gives 204, then 404.
+- **Validation error format (spec 10.2):** 400 `VALIDATION_ERROR` with `details` for:
+  - an empty `title`, a `title` of spaces, 201 characters;
+  - a `description` longer than 5000;
+  - unknown `status` and `priority`;
+  - invalid `dueDate` values;
+  - `null` in `title`, `description`, `status`, `priority`;
+  - `listId` and other extra fields in `PATCH`.
+- **Another user's tasks (spec 10.1),** users A and B:
+  - B gets 404 on `GET` of A's list tasks, on `POST` to A's list, on `PATCH` and `DELETE` of A's task;
+  - A's tasks are unchanged afterwards.
+- **Sorting per spec 7.4** on a set of tasks with different statuses, due dates and priorities.
+- **Counters** `taskCount` and `openTaskCount` in `GET /api/lists` and in the `PATCH /api/lists/:id` response.
+- **Cascade:** deleting a list deletes its tasks.
+- **`searchText`** is filled and updated in lower case, Cyrillic included.
 
-`test/sample-data.e2e-spec.ts` (`Clock` подменён, «сегодня» фиксировано):
+`test/sample-data.e2e-spec.ts` (`Clock` replaced, "today" fixed):
 
-- 201: Work и Personal со счётчиками;
-- сроки задач распределены по spec 7.3 относительно подменённой даты;
-- просроченные задачи не в `DONE`;
-- повторный вызов и вызов при уже созданном списке дают 409 `CONFLICT`;
-- без сессии — 401.
+- 201: Work and Personal with counters;
+- the due dates are spread per spec 7.3 relative to the replaced date;
+- overdue tasks are not in `DONE`;
+- a second call and a call when a list already exists give 409 `CONFLICT`;
+- without a session, 401.
 
-Unit-тесты: `compareTasks()`, `toSearchText()`, декоратор `IsCalendarDate`.
+Unit tests: `compareTasks()`, `toSearchText()`, the `IsCalendarDate` decorator.
 
-**Фронтенд** (агент `frontend-test-writer`; тест формы задачи — минимум spec 10.3):
+**Frontend** (the `frontend-test-writer` agent; the task form test is the minimum of spec 10.3):
 
 - `TaskDialog`:
-  - Title обязательно и до 200 символов, Description до 5000;
-  - дата уходит как `YYYY-MM-DD` из локальных компонентов, очищенная дата — `null`;
-  - ошибки сервера встают у полей, Save недоступна во время сохранения;
-  - Edit отправляет только изменённые поля.
-- `core/dates.ts`: перевод в обе стороны без сдвига дня.
-- `TaskItem`: просрочка (не `DONE`, срок раньше сегодня), смена статуса.
-- `TaskListPage`: загрузка задач, пустое состояние, перезагрузка задач и счётчиков после изменения.
-- `errorInterceptor`: на 400 с `details` и токеном `INLINE_VALIDATION_ERRORS` toast не показывается, без токена — показывается.
-- `HomePage`: «Create sample data» вызывает API и перезагружает списки.
-- `ListsSidebar`: текст подтверждения с числом задач.
+  - Title required and up to 200 characters, Description up to 5000;
+  - the date is sent as `YYYY-MM-DD` from local date parts, a cleared date as `null`;
+  - server errors appear at the fields, Save is disabled while saving;
+  - Edit sends only the changed fields.
+- `core/dates.ts`: conversion both ways without shifting the day.
+- `TaskItem`: overdue (not `DONE`, due date before today), status change.
+- `TaskListPage`: loading tasks, the empty state, reloading the tasks and the counters after a change.
+- `errorInterceptor`: on a 400 with `details` and the `INLINE_VALIDATION_ERRORS` token no toast is shown; without the token it is.
+- `HomePage`: "Create sample data" calls the API and reloads the lists.
+- `ListsSidebar`: the confirmation text with the task count.
 
 ---
 
 ## 7. README
 
-- Раздел «Sample data»: кнопка «Create sample data» в пустом состоянии и `POST /api/sample-data`; состав данных; 409, если списки уже есть.
+- A "Sample data" section: the "Create sample data" button in the empty state and `POST /api/sample-data`; what the data contains; 409 if the user already has lists.
 - API:
-  - таблица эндпоинтов задач;
-  - правила: формат `dueDate`, `null` в `PATCH`, задачу нельзя перенести в другой список, порядок сортировки;
-  - счётчики в ответах со списками.
-- «Deleting a list»: задачи удаляются вместе со списком, подтверждение показывает их число. Пометки «с F3» убираются.
-- Tests: что покрыто в F3.
+  - a table of the task endpoints;
+  - rules: the `dueDate` format, `null` in `PATCH`, a task cannot be moved to another list, the sort order;
+  - counters in responses with lists.
+- "Deleting a list": tasks are deleted together with the list, and the confirmation shows their number. The "from F3 on" notes are removed.
+- Tests: what F3 covers.
 
 ---
 
-## 8. Изменения в spec и архитектуре
+## 8. Changes to the spec and the architecture
 
-Решения spec не меняются, добавляются уточнения:
+The spec decisions do not change; clarifications are added:
 
 - **spec 7.3:**
-  - убрать пометку F2 про счётчики;
-  - `dueDate` — настоящая календарная дата `YYYY-MM-DD`, иначе 400;
-  - `description` хранится как есть, без обрезки.
-- **spec 9.6** (закрывает вопрос архитектуры 3.2): запросы форм помечаются, что ошибки 400 с `details` они показывают у полей; interceptor для них toast не показывает. Остальные ошибки — как прежде.
-- **Архитектура:**
-  - 2.1 `TasksModule` и `SampleDataModule` — по факту;
-  - 3.1 — новые компоненты, `TasksApi`, `ListsStore.refresh()`;
-  - 3.2 — решение про ошибки 400 вместо «решается в F3».
+  - remove the F2 note about the counters;
+  - `dueDate` is a real calendar date `YYYY-MM-DD`, otherwise 400;
+  - `description` is stored as is, without trimming.
+- **spec 9.6** (closes the architecture 3.2 question): form requests are marked to say they show 400 errors with `details` at their fields; the interceptor shows no toast for them. Other errors are handled as before.
+- **Architecture:**
+  - 2.1: `TasksModule` and `SampleDataModule` as built;
+  - 3.1: the new components, `TasksApi`, `ListsStore.refresh()`;
+  - 3.2: the decision on 400 errors instead of "decided in F3".
 
 ---
 
-## 9. Шаги плана реализации
+## 9. Implementation plan steps
 
-| Шаг в разделе 7, F3 | Что входит |
+| Step in section 7, F3 | What it covers |
 |---|---|
-| План утверждён | Этот файл |
-| Бэкенд: модель `Task`, CRUD, сортировка, счётчики, тестовые данные | Разделы 2 и 3. Проверка запуском на временной базе с тестовым входом |
-| Бэкенд: поле `searchText` | Делается в том же шаге, что и предыдущий: поле обязано быть в первой миграции `Task`, а сервис должен заполнять его с первой созданной задачи. Оба шага отмечаются вместе |
-| Фронтенд | Раздел 4, уточнения spec 9.6 и архитектуры |
-| Тесты | Раздел 6: бэкенд (`test-writer`) и фронтенд (`frontend-test-writer`, включая обязательный тест формы) |
-| **`security-reviewer` (добавлено)** | Новые эндпоинты задач и тестовых данных: владелец, 404, ввод, подстановка полей |
-| Вручную | Создать тестовые данные, поменять статусы, отредактировать и удалить задачу, удалить список с задачами |
-| README | Раздел 7 |
-| Коммит | До него — `requirements-auditor` по spec 5, 7.3, 7.4 (сортировка), 9.3, 9.6, 10.1, 10.2 |
+| Plan approved | This file |
+| Backend: `Task` model, CRUD, sorting, counters, sample data | Sections 2 and 3. Checked by running against a temporary database with test login |
+| Backend: the `searchText` field | Done in the same step as the previous one: the field must be in the first `Task` migration, and the service must fill it from the first created task. Both steps are checked together |
+| Frontend | Section 4, spec 9.6 and architecture clarifications |
+| Tests | Section 6: backend (`test-writer`) and frontend (`frontend-test-writer`, including the required form test) |
+| **`security-reviewer` (added)** | New task and sample data endpoints: owner, 404, input, field injection |
+| Manually | Create sample data, change statuses, edit and delete a task, delete a list with tasks |
+| README | Section 7 |
+| Commit | Before it, `requirements-auditor` on spec 5, 7.3, 7.4 (sorting), 9.3, 9.6, 10.1, 10.2 |
 
-После утверждения плана шаг `security-reviewer` вносится в `docs/implementation-plan.md` с пометкой «(добавлено)».
+Once the plan is approved, the `security-reviewer` step goes into `docs/implementation-plan.md` marked "(added)".
 
 ---
 
-## 10. Исправления после `security-reviewer` (2026-12-12)
+## 10. Fixes after `security-reviewer` (2026-12-12)
 
-Критических, высоких и средних замечаний нет. Исправлены низкие:
+No critical, high or medium findings. The low ones were fixed:
 
-| Замечание | Исправление |
+| Finding | Fix |
 |---|---|
-| L1: список удалили между `findOwned` и созданием задачи — ошибка Prisma P2003 давала 500 | `orNotFound()` принимает коды Prisma; `TasksService.create` переводит P2003 в 404 `List not found`. e2e: `findOwned` возвращает уже удалённый список → 404 |
-| L2: тело вроде `{"title":[[[[…]]]]}` переполняло стек `class-transformer` — 500, во всех DTO | `ApiValidationPipe` до преобразования проверяет глубину тела и query без рекурсии (`isDeeperThan()`), больше 10 уровней — 400 `VALIDATION_ERROR` без `details`. Уточнение spec 7.2, unit-тест и e2e |
-| L3: два одновременных `POST /api/sample-data` оба видели «списков нет» и создавали данные дважды | `SampleDataService` хранит в памяти id пользователей, для которых данные создаются: второй запрос получает 409. Уточнение spec 7.3, детерминированный e2e (первый запрос остановлен перед созданием списков) |
-| L4: правило «`Task.userId` = владелец списка» держится только на коде | Тесты: `userId` в базе у задачи и у всех тестовых задач. Составной внешний ключ не вводился: он меняет spec 5 |
-| L5: `@MaxLength` считает эмодзи одним символом, а форма — двумя; через API можно было сохранить название, которое диалог не пропустит | `@MaxTextLength()` (`common/max-text-length.ts`) считает по `String.length`, для задач и списков. Уточнение spec 5, unit-тест, e2e на 100 и 101 эмодзи |
-| I2: `/lists/01` и `/lists/0x1` открывали список 1 без подсветки в панели | `TaskListPage` принимает `listId` только по `/^[1-9]\d*$/`, остальное — несуществующий список. Уточнение spec 9.1 |
-| I3 (для F4): эндпоинту задач нужен DTO query-параметров | Записано в архитектуру 2.1 |
-| T1–T6: пробелы в тестах | e2e: чужой `Origin` на маршрутах задач и тестовых данных → 403; массивы и объекты в полях, лишние `searchText`, `createdAt`, `updatedAt` → 400. Фронтенд: 401 у запроса с `INLINE_VALIDATION_ERRORS` ведёт на `/login`; поздний ответ тестовых данных после `reset()` игнорируется; для `listId` вида `../sample-data` запроса нет |
+| L1: the list was deleted between `findOwned` and the task insert, and Prisma error P2003 gave 500 | `orNotFound()` takes Prisma codes; `TasksService.create` turns P2003 into 404 `List not found`. e2e: `findOwned` returns an already deleted list → 404 |
+| L2: a body like `{"title":[[[[…]]]]}` overflowed the `class-transformer` stack, 500, in every DTO | Before transformation `ApiValidationPipe` checks the depth of the body and query without recursion (`isDeeperThan()`); more than 10 levels gives 400 `VALIDATION_ERROR` without `details`. Spec 7.2 clarified, a unit test and an e2e test |
+| L3: two concurrent `POST /api/sample-data` both saw "no lists" and created the data twice | `SampleDataService` keeps in memory the ids of users whose data is being created: the second request gets 409. Spec 7.3 clarified, a deterministic e2e test (the first request is paused before creating the lists) |
+| L4: the rule "`Task.userId` = list owner" rests only on code | Tests: `userId` in the database for a task and for every sample task. No composite foreign key was added: it would change spec 5 |
+| L5: `@MaxLength` counts an emoji as one character and the form as two; through the API one could save a name the dialog would not accept | `@MaxTextLength()` (`common/max-text-length.ts`) counts by `String.length`, for tasks and lists. Spec 5 clarified, a unit test, e2e tests with 100 and 101 emoji |
+| I2: `/lists/01` and `/lists/0x1` opened list 1 without highlighting it in the panel | `TaskListPage` accepts `listId` only by `/^[1-9]\d*$/`; anything else is a missing list. Spec 9.1 clarified |
+| I3 (for F4): the task endpoint needs a query parameter DTO | Recorded in architecture 2.1 |
+| T1–T6: gaps in tests | e2e: a foreign `Origin` on task and sample data routes → 403; arrays and objects in fields, extra `searchText`, `createdAt`, `updatedAt` → 400. Frontend: a 401 on a request with `INLINE_VALIDATION_ERRORS` leads to `/login`; a late sample data response after `reset()` is ignored; no request for a `listId` like `../sample-data` |
 
-Не исправлялось: I1 (ключи `__proto__` и `constructor` в теле молча отбрасываются) и I4 (тестовые данные считают списки прямым запросом с фильтром по владельцу) — вреда нет.
+Not fixed: I1 (`__proto__` and `constructor` keys in the body are silently dropped) and I4 (sample data counts the lists with a direct query filtered by owner): no harm.

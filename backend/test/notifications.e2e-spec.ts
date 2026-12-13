@@ -34,8 +34,6 @@ function rawToString(raw: RawData): string {
   ).toString('utf8');
 }
 
-// Клиент WebSocket для тестов: складывает разобранные сообщения в очередь,
-// чтобы не потерять сообщения, пришедшие до вызова next().
 class TestClient {
   readonly messages: ServerMessage[] = [];
   closeCode: number | null = null;
@@ -56,7 +54,6 @@ class TestClient {
     });
   }
 
-  // Следующее сообщение; по таймауту тест падает.
   async next(timeoutMs = 3000): Promise<ServerMessage> {
     const deadline = Date.now() + timeoutMs;
     while (this.messages.length === 0) {
@@ -97,9 +94,6 @@ class TestClient {
     return message.data;
   }
 
-  // Проверяет, что ничего не пришло, без реального ожидания: пробное
-  // неверное сообщение встаёт в очередь соединения после любого начатого
-  // тика, поэтому лишний набор пришёл бы раньше ответа error.
   async expectQuiet(): Promise<void> {
     this.send('probe: not json');
     const message = await this.next();
@@ -125,12 +119,9 @@ class TestClient {
   }
 }
 
-// Уведомления по WebSocket (F5, spec 8, 10.1): подключение, проверка,
-// интервал на фейковых таймерах, subscribe, ack, изоляция и ошибки.
 describe('Notifications WebSocket (e2e)', () => {
   let app: INestApplication;
   let port: number;
-  // Текущий «сегодня»: тесты могут его сдвигать.
   let today = TODAY;
   const clients: TestClient[] = [];
 
@@ -150,8 +141,6 @@ describe('Notifications WebSocket (e2e)', () => {
     today = TODAY;
   });
 
-  // Сначала закрываем сокеты (останавливаются таймеры), потом возвращаем
-  // реальные таймеры.
   afterEach(async () => {
     await Promise.all(clients.splice(0).map((client) => client.close()));
     vi.useRealTimers();
@@ -159,8 +148,6 @@ describe('Notifications WebSocket (e2e)', () => {
 
   const api = (): ReturnType<typeof request> => request(app.getHttpServer());
 
-  // Фейкаем только setInterval: сокеты и setTimeout работают как обычно.
-  // Вызывать до подключения: gateway ставит таймер при подключении.
   const fakeIntervals = (): void => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   };
@@ -187,7 +174,6 @@ describe('Notifications WebSocket (e2e)', () => {
     return client;
   };
 
-  // Подключение и чтение двух первых сообщений (subscribed и connect).
   const connect = async (
     session: TestSession,
   ): Promise<{
@@ -241,7 +227,6 @@ describe('Notifications WebSocket (e2e)', () => {
     expect(response.status).toBe(200);
   };
 
-  // Пользователь со списком «Home» и задачей на каждую границу дат.
   const seed = async (): Promise<{
     session: TestSession;
     list: TaskList;
@@ -292,7 +277,6 @@ describe('Notifications WebSocket (e2e)', () => {
   });
 
   describe('connection', () => {
-    // Обязательный тест: subscribed с настройками по умолчанию, затем набор.
     it('sends subscribed and the current set on connect', async () => {
       const { session, list, overdue, dueToday, dueSoonEdge } = await seed();
 
@@ -346,7 +330,6 @@ describe('Notifications WebSocket (e2e)', () => {
     });
   });
 
-  // Периодическая проверка на фейковых таймерах (spec 10.1, 8.3).
   describe('interval check', () => {
     it('sends a new notification on the interval only once', async () => {
       const session = await createSession(app);
@@ -367,7 +350,6 @@ describe('Notifications WebSocket (e2e)', () => {
         item('due_soon', { ...task, dueDate: '2026-06-15' }, list),
       ]);
 
-      // Набор не изменился: следующий тик ничего не шлёт.
       await vi.advanceTimersByTimeAsync(60_000);
       await client.expectQuiet();
     });
@@ -452,7 +434,6 @@ describe('Notifications WebSocket (e2e)', () => {
       expect(await client.nextNotifications('subscribe')).toEqual([]);
     });
 
-    // Интервал 300: старые 60 с больше не срабатывают, срабатывает новый.
     it('restarts the timer with the new interval', async () => {
       const session = await createSession(app);
       const list = await createList(session.cookie);
@@ -527,7 +508,6 @@ describe('Notifications WebSocket (e2e)', () => {
     });
   });
 
-  // Изоляция пользователей (spec 10.1).
   describe('isolation between users', () => {
     it('never delivers user A notifications to user B', async () => {
       const a = await seed();
@@ -544,7 +524,6 @@ describe('Notifications WebSocket (e2e)', () => {
       const { client, items } = await connect(b);
       expect(items.map((entry) => entry.taskId)).toEqual([bTask.id]);
 
-      // Новая задача A: тик B ничего не присылает.
       await createTask(a.session.cookie, a.list.id, {
         title: 'A new',
         dueDate: '2026-06-14',
@@ -615,8 +594,6 @@ describe('Notifications WebSocket (e2e)', () => {
     });
   });
 
-  // Пределы против перегрузки одним пользователем (замечания M1 и M2
-  // security-reviewer).
   describe('limits', () => {
     it('answers the messages of one connection in order', async () => {
       const { session, list, overdue, dueToday, dueSoonEdge } = await seed();
@@ -674,7 +651,6 @@ describe('Notifications WebSocket (e2e)', () => {
       const extra = await open(session.cookie);
       expect(await extra.waitClose()).toBe(POLICY_VIOLATION_CLOSE_CODE);
 
-      // Предел — на пользователя: другой подключается как обычно.
       const other = await connect(await createSession(app));
       expect(other.settings).toEqual(DEFAULT_SETTINGS);
 
@@ -688,7 +664,6 @@ describe('Notifications WebSocket (e2e)', () => {
     const deep = (levels: number): unknown =>
       Array.from({ length: levels }).reduce<unknown>((node) => [node], []);
 
-    // Каждое сообщение даёт error, и соединение продолжает работать.
     it.each<[string, unknown, string]>([
       ['broken JSON', '{not json', 'Message is not valid JSON'],
       ['unknown event', { event: 'nope', data: {} }, 'Unknown event'],
@@ -766,7 +741,6 @@ describe('Notifications WebSocket (e2e)', () => {
       },
     );
 
-    // Предел 16 КБ: ws закрывает соединение с кодом 1009.
     it('closes the socket with 1009 for a message over 16 KB', async () => {
       const session = await createSession(app);
       const { client } = await connect(session);

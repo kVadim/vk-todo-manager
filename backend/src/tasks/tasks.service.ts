@@ -16,9 +16,6 @@ import { compareTasks } from './task-order.js';
 
 const NOT_FOUND_MESSAGE = 'Task not found';
 
-// Задачи пользователя (spec 7.3). Каждый метод получает userId первым
-// аргументом и кладёт его в where каждого запроса (spec 7.1); чужая задача
-// или задача чужого списка — 404, как будто её нет.
 @Injectable()
 export class TasksService {
   constructor(
@@ -27,8 +24,6 @@ export class TasksService {
     private readonly clock: Clock,
   ) {}
 
-  // Задачи списка. Сначала проверка, что список свой: иначе 404, а не
-  // пустой массив.
   async findInList(
     userId: number,
     listId: number,
@@ -39,15 +34,10 @@ export class TasksService {
     return this.find(userId, query, listId);
   }
 
-  // Задачи всех списков пользователя, вид «All tasks».
   async findAll(userId: number, query: TaskQuery): Promise<Task[]> {
     return this.find(userId, query);
   }
 
-  // Общий поиск для обоих запросов (spec 7.4): статус, приоритет и срок —
-  // в базе, подстрока и порядок — в коде. Порядок (compareTasks) — потому
-  // что строки статуса и приоритета по алфавиту сортируются неверно.
-  // Пагинации нет, задачи одного пользователя.
   private async find(
     userId: number,
     query: TaskQuery,
@@ -61,9 +51,6 @@ export class TasksService {
     return tasks.filter((task) => matches(task.searchText)).sort(compareTasks);
   }
 
-  // userId задачи — владелец проверенного списка (spec 5), не из запроса.
-  // Список могут удалить в другой вкладке между проверкой и вставкой:
-  // внешний ключ даёт P2003, отвечаем 404, как будто списка уже нет.
   async create(
     userId: number,
     listId: number,
@@ -90,9 +77,6 @@ export class TasksService {
     );
   }
 
-  // Меняются только переданные поля; dueDate: null очищает срок. searchText
-  // пересчитывается каждый раз: если пришло только название или только
-  // описание, второе берётся из текущей задачи.
   async update(
     userId: number,
     taskId: number,

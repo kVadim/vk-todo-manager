@@ -12,14 +12,11 @@ const projectDir = path.resolve(
 );
 const sha1 = (text) => createHash('sha1').update(text).digest('hex');
 
-// Отпечаток последней успешной проверки — во временной папке системы,
-// отдельно для каждого проекта.
 const cacheFile = path.join(
   os.tmpdir(),
   `claude-quick-check-${sha1(projectDir).slice(0, 12)}.txt`,
 );
 
-// Читаем JSON события Stop из stdin.
 async function readInput() {
   let raw = '';
   for await (const chunk of process.stdin) {
@@ -28,8 +25,6 @@ async function readInput() {
   return JSON.parse(raw || '{}');
 }
 
-// Изменённые и новые (не игнорируемые) файлы по git. В формате -z у
-// переименования за новым путём идёт старый — его пропускаем.
 function changedFiles() {
   const output = execFileSync(
     'git',
@@ -48,7 +43,6 @@ function changedFiles() {
   return files;
 }
 
-// Документы и настройки Claude Code линт и проверка типов не смотрят.
 function affectsChecks(file) {
   return (
     !file.endsWith('.md') &&
@@ -57,7 +51,6 @@ function affectsChecks(file) {
   );
 }
 
-// Отпечаток набора изменений: путь, время изменения и размер файлов.
 function fingerprintOf(files) {
   const parts = [...files].sort().map((file) => {
     try {
@@ -78,7 +71,6 @@ function readCache() {
   }
 }
 
-// Запускает npm-скрипт и собирает его вывод (stdout и stderr вместе).
 function runScript(script) {
   return new Promise((resolve) => {
     const child = spawn('npm', ['run', script], {
@@ -92,7 +84,6 @@ function runScript(script) {
   });
 }
 
-// Последние строки вывода без цветовых кодов и служебных строк npm.
 function errorTail(output, maxLines = 40) {
   const lines = output
     .replace(/\x1b\[[0-9;]*m/g, '')
@@ -110,7 +101,6 @@ function errorTail(output, maxLines = 40) {
 try {
   const input = await readInput();
 
-  // Claude уже продолжает работу из-за этого хука — выпускаем, иначе цикл.
   if (input.stop_hook_active) {
     process.exit(0);
   }
@@ -120,7 +110,6 @@ try {
     process.exit(0);
   }
 
-  // С прошлой успешной проверки ничего не менялось — не повторяем.
   const fingerprint = fingerprintOf(files);
   if (readCache() === fingerprint) {
     process.exit(0);
@@ -145,6 +134,5 @@ try {
   );
   process.exit(2);
 } catch {
-  // Сбой самого хука (нет git, нет node_modules) не должен мешать работе.
   process.exit(0);
 }

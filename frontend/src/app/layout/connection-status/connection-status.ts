@@ -10,14 +10,12 @@ interface StatusView {
   icon: string;
 }
 
-// Подписи состояний (spec 9.2): текстом и иконкой, не только цветом.
 const VIEWS: Record<Status, StatusView> = {
   connecting: { label: 'Connecting…', icon: 'sync' },
   live: { label: 'Live', icon: 'wifi' },
   reconnecting: { label: 'Reconnecting…', icon: 'wifi_off' },
 };
 
-// Индикатор соединения с сервером уведомлений в шапке (spec 9.2).
 @Component({
   imports: [MatIcon],
   selector: 'app-connection-status',

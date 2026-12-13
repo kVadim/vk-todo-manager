@@ -9,8 +9,6 @@ import {
 import { authGuard, guestGuard } from './auth.guards';
 import { AuthService } from './auth.service';
 
-// Guard'ы (spec 9.1): authGuard пускает только вошедшего, guestGuard —
-// только гостя. AuthService подменён сигналом.
 describe('auth guards', () => {
   function run(
     guard: typeof authGuard,

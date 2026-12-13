@@ -5,11 +5,8 @@ import { Clock } from '../src/clock/clock.js';
 import { createTestApp } from './helpers/app.js';
 import { createSession } from './helpers/session.js';
 
-// Поиск и фильтры задач (F4): GET /api/lists/:listId/tasks и GET /api/tasks
-// (spec 7.3, 7.4, 10.1, 10.2). «Сегодня» меняется переменной today.
 describe('Task search and filters (e2e)', () => {
   let app: INestApplication;
-  // Значение, которое возвращает подменённый Clock; тест может его менять.
   let today = '2026-06-15';
 
   beforeAll(async () => {
@@ -52,14 +49,12 @@ describe('Task search and filters (e2e)', () => {
     return response.body as Task;
   };
 
-  // Пользователь со списком.
   const setup = async (): Promise<{ cookie: string; list: TaskList }> => {
     const { cookie } = await createSession(app);
 
     return { cookie, list: await createList(cookie) };
   };
 
-  // query — строка запроса без «?».
   const inList = async (
     cookie: string,
     listId: number,
@@ -84,7 +79,6 @@ describe('Task search and filters (e2e)', () => {
 
   const titles = (tasks: Task[]): string[] => tasks.map((t) => t.title).sort();
 
-  // Фильтр по заголовкам для обоих эндпойнтов сразу.
   const expectTitles = async (
     cookie: string,
     listId: number,
@@ -97,7 +91,6 @@ describe('Task search and filters (e2e)', () => {
     expect(titles(await inAll(cookie, query))).toEqual([...expected].sort());
   };
 
-  // Обязательный тест spec 10.2: границы категорий срока.
   describe('due boundaries', () => {
     const seedDue = async (): Promise<{ cookie: string; list: TaskList }> => {
       const ctx = await setup();
@@ -202,24 +195,33 @@ describe('Task search and filters (e2e)', () => {
     });
   });
 
-  // Обязательный тест spec 10.2: поиск.
   describe('search', () => {
+    // Cyrillic test strings as \u escapes, so the source stays ASCII.
+    const MIXED_CASE_TITLE =
+      '\u041f\u0440\u0438\u0432\u0435\u0442 \u041c\u0418\u0420';
+    const TITLE_FIRST_WORD_LOWER = '\u043f\u0440\u0438\u0432\u0435\u0442';
+    const TITLE_SECOND_WORD_UPPER = '\u041c\u0418\u0420';
+    const OTHER_TITLE = '\u0414\u0440\u0443\u0433\u043e\u0435';
+    const LOWERCASE_DESCRIPTION =
+      '\u043a\u0443\u043f\u0438\u0442\u044c \u043c\u043e\u043b\u043e\u043a\u043e';
+    const DESCRIPTION_WORD_UPPER = '\u041c\u041e\u041b\u041e\u041a\u041e';
+
     it('is case-insensitive for Cyrillic in the title', async () => {
       const { cookie, list } = await setup();
-      await createTask(cookie, list.id, { title: 'Привет МИР' });
-      await createTask(cookie, list.id, { title: 'Другое' });
+      await createTask(cookie, list.id, { title: MIXED_CASE_TITLE });
+      await createTask(cookie, list.id, { title: OTHER_TITLE });
 
       await expectTitles(
         cookie,
         list.id,
-        `search=${encodeURIComponent('привет')}`,
-        ['Привет МИР'],
+        `search=${encodeURIComponent(TITLE_FIRST_WORD_LOWER)}`,
+        [MIXED_CASE_TITLE],
       );
       await expectTitles(
         cookie,
         list.id,
-        `search=${encodeURIComponent('МИР')}`,
-        ['Привет МИР'],
+        `search=${encodeURIComponent(TITLE_SECOND_WORD_UPPER)}`,
+        [MIXED_CASE_TITLE],
       );
     });
 
@@ -227,14 +229,14 @@ describe('Task search and filters (e2e)', () => {
       const { cookie, list } = await setup();
       await createTask(cookie, list.id, {
         title: 'one',
-        description: 'купить молоко',
+        description: LOWERCASE_DESCRIPTION,
       });
       await createTask(cookie, list.id, { title: 'two' });
 
       await expectTitles(
         cookie,
         list.id,
-        `search=${encodeURIComponent('МОЛОКО')}`,
+        `search=${encodeURIComponent(DESCRIPTION_WORD_UPPER)}`,
         ['one'],
       );
     });
@@ -278,7 +280,6 @@ describe('Task search and filters (e2e)', () => {
       await createTask(cookie, list.id, { title: 'Version 500' });
 
       await expectTitles(cookie, list.id, 'search=50%25', ['Discount 50% off']);
-      // Один «%» не должен находить всё.
       await expectTitles(cookie, list.id, 'search=%25', ['Discount 50% off']);
     });
 
@@ -433,8 +434,6 @@ describe('Task search and filters (e2e)', () => {
     it('returns tasks of all lists in spec 7.4 order, not grouped by list', async () => {
       const { cookie, list: list1 } = await setup();
       const list2 = await createList(cookie);
-      // Ожидаемый порядок: открытые по сроку (без срока в конце), затем
-      // приоритет HIGH > MEDIUM > LOW, затем DONE.
       const c = await createTask(cookie, list1.id, {
         title: 'c-no-date',
       });
@@ -461,7 +460,6 @@ describe('Task search and filters (e2e)', () => {
       const result = await inAll(cookie);
 
       expect(result.map((t) => t.id)).toEqual([a2.id, a1.id, b.id, c.id, d.id]);
-      // Задачи двух списков перемешаны.
       expect(result.map((t) => t.listId)).toEqual([
         list2.id,
         list1.id,
@@ -509,7 +507,6 @@ describe('Task search and filters (e2e)', () => {
     });
   });
 
-  // Обязательный тест spec 10.1: изоляция пользователей.
   describe('isolation', () => {
     it('does not leak tasks between users in GET /api/tasks', async () => {
       const a = await setup();

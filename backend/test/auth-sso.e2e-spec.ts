@@ -10,7 +10,6 @@ const HOME_URL = 'http://localhost:4200/';
 
 type Provider = 'google' | 'github';
 
-// Cookie из заголовков Set-Cookie: имя -> полная строка.
 function setCookies(response: request.Response): Map<string, string> {
   const raw = response.headers['set-cookie'] as unknown as string[] | undefined;
   const result = new Map<string, string>();
@@ -25,16 +24,12 @@ function cookiePair(line: string): string {
   return line.split(';')[0]!;
 }
 
-// Тело запроса к токен-эндпоинту: nock отдаёт строку или объект.
 function toParams(body: unknown): URLSearchParams {
   return typeof body === 'string'
     ? new URLSearchParams(body)
     : new URLSearchParams(body as Record<string, string>);
 }
 
-// Обязательный тест SSO (spec 10.1): настоящие эндпоинты входа, а Google и
-// GitHub подменены nock. Сеть закрыта, разрешён только локальный адрес
-// (supertest ходит на 127.0.0.1).
 describe('SSO sign-in (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -53,11 +48,9 @@ describe('SSO sign-in (e2e)', () => {
   });
 
   afterEach(() => {
-    // Каждый перехватчик должен быть либо использован, либо явно снят.
     nock.cleanAll();
   });
 
-  // Начало входа: возвращает адрес редиректа и cookie состояния.
   async function start(provider: Provider): Promise<{
     location: URL;
     stateCookie: string;
@@ -89,8 +82,6 @@ describe('SSO sign-in (e2e)', () => {
     return cookie ? req.set('Cookie', cookie) : req;
   }
 
-  // Подмена Google: обмен кода и userinfo. Параметры токен-запроса попадают
-  // в captured.
   function mockGoogle(
     sub: string,
     profile: Record<string, unknown> = {},
@@ -107,7 +98,6 @@ describe('SSO sign-in (e2e)', () => {
         expires_in: 3600,
       });
     const userinfo = nock('https://www.googleapis.com')
-      // Библиотека oauth передаёт токен в query (access_token).
       .get('/oauth2/v3/userinfo')
       .query({ access_token: 'google-access-token' })
       .reply(200, {
@@ -203,7 +193,6 @@ describe('SSO sign-in (e2e)', () => {
       expect(response.headers.location).toBe(HOME_URL);
       mock.scopes.forEach((scope) => expect(scope.isDone()).toBe(true));
 
-      // PKCE: verifier из обмена кода соответствует challenge из редиректа.
       expect(mock.captured).toHaveLength(1);
       const params = mock.captured[0]!;
       expect(params.get('code')).toBe('auth-code');
@@ -218,7 +207,6 @@ describe('SSO sign-in (e2e)', () => {
       const cookies = setCookies(response);
       const session = cookies.get('todo_session')!;
       expect(session).toMatch(/HttpOnly/i);
-      // Cookie состояния удалена.
       expect(cookies.get('todo_oauth_google')).toMatch(
         /todo_oauth_google=;|Expires=Thu, 01 Jan 1970/,
       );
@@ -318,7 +306,6 @@ describe('SSO sign-in (e2e)', () => {
       expect(response.status).toBe(302);
       expect(response.headers.location).toBe(LOGIN_ERROR_URL);
       expect(setCookies(response).has('todo_session')).toBe(false);
-      // Cookie состояния одноразовая и при отказе тоже удаляется.
       expect(setCookies(response).get('todo_oauth_google')).toMatch(
         /^todo_oauth_google=;.*Expires=Thu, 01 Jan 1970/,
       );
@@ -447,8 +434,6 @@ describe('SSO sign-in (e2e)', () => {
     it('stores a null email when there is no verified primary address', async () => {
       const id = Math.floor(Math.random() * 1_000_000_000) + 1;
       const { location, stateCookie } = await start('github');
-      // Список не пустой (иначе passport-github2 завершает вход ошибкой),
-      // но основной адрес не подтверждён.
       mockGithub(id, {
         emails: [
           { email: `u-${id}@example.com`, primary: true, verified: false },
@@ -520,7 +505,6 @@ describe('SSO sign-in (e2e)', () => {
 
     it('rejects a state cookie issued for another provider', async () => {
       const id = Math.floor(Math.random() * 1_000_000_000) + 1;
-      // Cookie Google подставлена под именем GitHub: провайдер в JWT не тот.
       const google = await start('google');
       const googleToken = google.stateCookie.split('=')[1]!;
       const scopes = mockGithub(id);
@@ -553,7 +537,6 @@ describe('SSO sign-in (e2e)', () => {
 
     it('redirects to the login error page when the code exchange fails', async () => {
       const { location, stateCookie } = await start('github');
-      // GitHub отвечает 200 с ошибкой в теле.
       const token = nock('https://github.com')
         .post('/login/oauth/access_token')
         .reply(200, { error: 'bad_verification_code' });

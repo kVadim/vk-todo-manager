@@ -18,10 +18,6 @@ import { MaxTextLength } from '../../common/max-text-length.js';
 import { trim } from '../../common/trim.js';
 import { TASK_PRIORITIES, TASK_STATUSES } from '../task-values.js';
 
-// Тело PATCH /api/tasks/:id (spec 7.3): любое подмножество полей. null
-// допустим только в dueDate — он очищает срок; в остальных полях null даёт
-// 400. listId здесь нет: лишнее поле — 400, перенос в другой список не
-// поддерживается.
 export class UpdateTaskDto implements UpdateTaskRequest {
   @ApiPropertyOptional({
     example: 'Prepare report',

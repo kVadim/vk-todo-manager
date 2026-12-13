@@ -5,7 +5,6 @@ function requestWith(cookie?: string): IncomingMessage {
   return { headers: cookie === undefined ? {} : { cookie } } as IncomingMessage;
 }
 
-// Разбор заголовка Cookie при подключении WebSocket (spec 8.1).
 describe('sessionCookieOf', () => {
   it('returns the session cookie among several cookies', () => {
     expect(sessionCookieOf(requestWith('a=1; todo_session=token; b=2'))).toBe(
@@ -23,7 +22,6 @@ describe('sessionCookieOf', () => {
     expect(sessionCookieOf(requestWith('todo_session=a%20b'))).toBe('a b');
   });
 
-  // Битая последовательность %: не бросаем, а считаем cookie отсутствующей.
   it('returns undefined for malformed percent-encoding', () => {
     expect(
       sessionCookieOf(requestWith('todo_session=%E0%A4%A')),

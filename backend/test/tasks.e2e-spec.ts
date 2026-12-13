@@ -24,9 +24,6 @@ const TASK_NOT_FOUND = {
   message: 'Task not found',
 };
 
-// Задачи (F3): создание, чтение, изменение, удаление, валидация, порядок,
-// счётчики списков, каскад, searchText и доступ только владельцу
-// (spec 5, 7.3, 7.4, 10.1, 10.2).
 describe('Tasks (e2e)', () => {
   let app: INestApplication;
 
@@ -89,7 +86,6 @@ describe('Tasks (e2e)', () => {
     return row?.searchText;
   };
 
-  // Обязательный тест spec 10.1: пользователь создаёт список и задачу.
   describe('create and read', () => {
     it('creates a list and a task, and the task appears in GET with defaults', async () => {
       const { cookie } = await createSession(app);
@@ -112,7 +108,6 @@ describe('Tasks (e2e)', () => {
         createdAt: expect.any(String) as string,
         updatedAt: expect.any(String) as string,
       });
-      // В ответе нет служебных полей.
       expect(response.body).not.toHaveProperty('userId');
       expect(response.body).not.toHaveProperty('searchText');
       expect(await getTasks(cookie, list.id)).toEqual([response.body]);
@@ -130,7 +125,6 @@ describe('Tasks (e2e)', () => {
         dueDate: '2026-07-01',
       });
 
-      // Описание хранится как есть, без trim.
       expect(task).toMatchObject({
         title: 'Full',
         description: '  keep spaces  ',
@@ -172,7 +166,6 @@ describe('Tasks (e2e)', () => {
       expect(task.description).toHaveLength(5000);
     });
 
-    // Длина считается по String.length, как в форме: эмодзи — 2 единицы.
     it('accepts a title of 100 emoji, which is 200 UTF-16 units', async () => {
       const { cookie } = await createSession(app);
       const list = await createList(cookie);
@@ -184,7 +177,6 @@ describe('Tasks (e2e)', () => {
       expect(task.title).toBe('😀'.repeat(100));
     });
 
-    // L4: userId задачи — владелец списка, а не значение из запроса.
     it('stores the list owner as the userId of the task', async () => {
       const { user, cookie } = await createSession(app);
       const list = await createList(cookie);
@@ -458,7 +450,6 @@ describe('Tasks (e2e)', () => {
       },
     );
 
-    // Раньше class-transformer переполнял стек на таком теле — 500.
     it('rejects a deeply nested body with 400', async () => {
       const { cookie } = await createSession(app);
       const list = await createList(cookie);
@@ -495,8 +486,6 @@ describe('Tasks (e2e)', () => {
     });
   });
 
-  // Доступ к чужим данным (spec 10.1): пользователь B получает 404, а не
-  // 403, и задача A не меняется.
   describe('access to another user data', () => {
     it("gives B 404 on A's list and task and leaves them unchanged", async () => {
       const a = await createSession(app);
@@ -530,9 +519,7 @@ describe('Tasks (e2e)', () => {
       expect(del.status).toBe(404);
       expect(del.body).toEqual(TASK_NOT_FOUND);
 
-      // Задача A не изменилась, в список A ничего не добавилось.
       expect(await getTasks(a.cookie, listA.id)).toEqual([taskA]);
-      // Выдача B содержит только его данные.
       expect(await getTasks(b.cookie, listB.id)).toEqual([taskB]);
       const listsOfB = await getLists(b.cookie);
       expect(listsOfB.map((l) => l.id)).toEqual([listB.id]);
@@ -556,8 +543,6 @@ describe('Tasks (e2e)', () => {
     });
   });
 
-  // Проверка Origin (spec 7.1): изменяющие запросы с чужого адреса — 403
-  // даже с действующей cookie, задачи не меняются.
   describe('cross-origin requests', () => {
     it('rejects POST, PATCH and DELETE from another origin', async () => {
       const { cookie } = await createSession(app);
@@ -588,7 +573,6 @@ describe('Tasks (e2e)', () => {
     });
   });
 
-  // Список удалили в другой вкладке, пока шёл запрос на создание задачи.
   describe('concurrent list deletion', () => {
     it('returns 404 when the list is deleted after the owner check', async () => {
       const { user, cookie } = await createSession(app);
@@ -599,7 +583,6 @@ describe('Tasks (e2e)', () => {
         .delete(`/api/lists/${list.id}`)
         .set('Cookie', cookie);
       expect(del.status).toBe(204);
-      // Проверка владельца «успела» пройти до удаления.
       const spy = vi.spyOn(lists, 'findOwned').mockResolvedValueOnce(checked);
 
       const response = await api()
@@ -616,8 +599,6 @@ describe('Tasks (e2e)', () => {
     });
   });
 
-  // Порядок spec 7.4: не DONE, срок по возрастанию (без срока в конце),
-  // приоритет HIGH > MEDIUM > LOW, затем создание и id.
   describe('sorting', () => {
     it('returns tasks in the spec order for a mixed set', async () => {
       const { cookie } = await createSession(app);
@@ -627,7 +608,6 @@ describe('Tasks (e2e)', () => {
         extra: Record<string, unknown>,
       ): Promise<Task> => createTask(cookie, list.id, { title, ...extra });
 
-      // Создаются нарочно в «неправильном» порядке.
       await make('done-early', { status: 'DONE', dueDate: '2026-01-01' });
       await make('undated-low', { priority: 'LOW' });
       await make('late-high', { dueDate: '2026-05-01', priority: 'HIGH' });
@@ -771,7 +751,6 @@ describe('Tasks (e2e)', () => {
     });
   });
 
-  // searchText не попадает в ответы, поэтому читаем его из базы напрямую.
   describe('searchText', () => {
     it('fills searchText on create', async () => {
       const { cookie } = await createSession(app);
@@ -789,14 +768,20 @@ describe('Tasks (e2e)', () => {
       const { cookie } = await createSession(app);
       const list = await createList(cookie);
 
-      const task = await createTask(cookie, list.id, {
-        title: 'Привет МИР',
-        description: 'Описание',
-      });
+      // Cyrillic test strings as \u escapes, so the source stays ASCII:
+      // a mixed-case title and description and their lowercase forms.
+      const title = '\u041f\u0440\u0438\u0432\u0435\u0442 \u041c\u0418\u0420';
+      const titleLower =
+        '\u043f\u0440\u0438\u0432\u0435\u0442 \u043c\u0438\u0440';
+      const description = '\u041e\u043f\u0438\u0441\u0430\u043d\u0438\u0435';
+      const descriptionLower =
+        '\u043e\u043f\u0438\u0441\u0430\u043d\u0438\u0435';
+
+      const task = await createTask(cookie, list.id, { title, description });
 
       const text = await searchTextOf(task.id);
-      expect(text?.startsWith('привет мир')).toBe(true);
-      expect(text).toBe('привет мир\nописание');
+      expect(text?.startsWith(titleLower)).toBe(true);
+      expect(text).toBe(`${titleLower}\n${descriptionLower}`);
     });
 
     it('recomputes searchText when only the title changes', async () => {
@@ -810,10 +795,9 @@ describe('Tasks (e2e)', () => {
       await api()
         .patch(`/api/tasks/${task.id}`)
         .set('Cookie', cookie)
-        .send({ title: 'НОВОЕ имя' });
+        .send({ title: 'NEW Name' });
 
-      // Описание берётся из текущей задачи.
-      expect(await searchTextOf(task.id)).toBe('новое имя\nkeep desc');
+      expect(await searchTextOf(task.id)).toBe('new name\nkeep desc');
     });
 
     it('recomputes searchText when only the description changes', async () => {
@@ -827,9 +811,9 @@ describe('Tasks (e2e)', () => {
       await api()
         .patch(`/api/tasks/${task.id}`)
         .set('Cookie', cookie)
-        .send({ description: 'Новое ОПИСАНИЕ' });
+        .send({ description: 'New DESCRIPTION' });
 
-      expect(await searchTextOf(task.id)).toBe('keep title\nновое описание');
+      expect(await searchTextOf(task.id)).toBe('keep title\nnew description');
     });
 
     it('keeps searchText consistent when other fields change', async () => {

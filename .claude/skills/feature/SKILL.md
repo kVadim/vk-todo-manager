@@ -35,12 +35,12 @@ step `[x]` only after approval.
    `security-reviewer` agent and fix its findings (the plan has a step for
    it). Before the commit step, run the `requirements-auditor` agent on
    the feature's spec sections and report any gaps.
-7. **Manual steps** ("Вручную: …") are done by the user: say exactly what
+7. **Manual steps** ("Manually: …") are done by the user: say exactly what
    to check, where and with which expected result, then wait.
 8. **README.** Update the sections the feature affects (CLAUDE.md,
    Definition of done).
 9. **Plan file.** Follow the rules at the top of
-   docs/implementation-plan.md: date, "Факт:" notes for anything done
-   differently, new steps marked "(добавлено)", never delete steps.
+   docs/implementation-plan.md: date, "Actual:" notes for anything done
+   differently, new steps marked "(added)", never delete steps.
 10. **Commit step.** Show `git status` and the staged files, propose a
     commit message, and commit only after the user approves.

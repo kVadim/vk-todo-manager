@@ -68,5 +68,4 @@ not apply here. These are their Angular 22 version for this project.
 - Lines up to 80 characters; Prettier formats the code.
 - Long imports, providers, routes and objects: one item per line.
 - Prefer ternaries for simple conditional values.
-- Comments only for genuinely confusing logic, except the temporary
-  review comments required by CLAUDE.md (Workflow) until submission.
+- Comments only for genuinely confusing logic: short and in English.

@@ -59,7 +59,11 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "proxyConfig": "proxy.conf.json"
+            "proxyConfig": "proxy.conf.json",
+            "headers": {
+              "Content-Security-Policy": "frame-ancestors 'none'",
+              "X-Content-Type-Options": "nosniff"
+            }
           },
           "configurations": {
             "production": {

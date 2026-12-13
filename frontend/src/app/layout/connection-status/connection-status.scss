@@ -10,15 +10,12 @@
   color: var(--mat-sys-primary);
 }
 
-// Размер шрифта иконки равен её размеру в px.
 .connection-status__icon {
   width: 20px;
   height: 20px;
   font-size: 20px;
 }
 
-// Узкий экран: только иконка, подпись — для экранного диктора (те же
-// правила, что у cdk-visually-hidden).
 @media (width < 768px) {
   .connection-status__label {
     position: absolute;

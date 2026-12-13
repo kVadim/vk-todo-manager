@@ -1,6 +1,5 @@
 <h2 mat-dialog-title>{{ title }}</h2>
 
-<!-- Enter в поле отправляет форму: ngSubmit → save() -->
 <form [formGroup]="form" (ngSubmit)="save()">
   <mat-dialog-content>
     <mat-form-field class="list-dialog__field">

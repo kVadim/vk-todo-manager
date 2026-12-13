@@ -2,17 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 
-// Флаг читается ConditionalModule сразу после импорта AppModule, поэтому его
-// нужно выставить до импорта; vi.hoisted() выполняется раньше import'ов.
-// Файл в отдельном воркере, на другие тесты это не влияет.
 vi.hoisted(() => {
   process.env.AUTH_TEST_LOGIN = 'true';
 });
 
 const { createTestApp } = await import('./helpers/app.js');
 
-// Тестовый вход при AUTH_TEST_LOGIN=true (spec 6): пользователь и cookie без
-// Google и GitHub.
 describe('Test login enabled (e2e)', () => {
   let app: INestApplication;
 
@@ -96,8 +91,6 @@ describe('Test login enabled (e2e)', () => {
   });
 
   it('refuses a providerUserId without the test- prefix', async () => {
-    // Числовой id, как у настоящего пользователя GitHub: войти под ним
-    // через тестовый вход нельзя.
     const response = await login({
       provider: 'github',
       providerUserId: '583231',
@@ -115,7 +108,6 @@ describe('Test login enabled (e2e)', () => {
   });
 
   it('rejects a cross-origin request with 403', async () => {
-    // HTML-форма со стороннего сайта: Origin не совпадает с FRONTEND_URL.
     const response = await login({
       provider: 'github',
       providerUserId: `test-${randomUUID()}`,

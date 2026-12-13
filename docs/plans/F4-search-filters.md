@@ -1,92 +1,92 @@
-# F4 — поиск и фильтры
+# F4 — search and filters
 
-План фичи F4 из spec 13. Разделы spec:
+Plan of feature F4 from spec 13. Spec sections:
 
-- 7.3 — `GET /api/tasks` и параметры у `GET /api/lists/:listId/tasks`;
-- 7.4 — поиск, фильтры (сортировка сделана в F3);
-- 9.1 — маршрут `/tasks`, фильтры в query-параметрах;
-- 9.2 — пункт «All tasks» в боковой панели;
-- 9.3 — название списка в строке задачи и выбор списка в диалоге в «All tasks»;
-- 9.4 — поле поиска с задержкой, фильтры, «Reset filters»;
-- 9.6 — состояние «No tasks match»;
-- 10.1 и 10.2 — тесты: изоляция `GET /api/tasks`, границы `due`, поиск по кириллице.
+- 7.3: `GET /api/tasks` and the parameters of `GET /api/lists/:listId/tasks`;
+- 7.4: search, filters (sorting was done in F3);
+- 9.1: the `/tasks` route, filters in query parameters;
+- 9.2: the "All tasks" item in the sidebar;
+- 9.3: the list name in the task row and a list select in the dialog in "All tasks";
+- 9.4: a debounced search field, filters, "Reset filters";
+- 9.6: the "No tasks match" state;
+- 10.1 and 10.2: tests: isolation of `GET /api/tasks`, `due` boundaries, Cyrillic search.
 
-Требования: 2.4 (поиск и фильтры), 3 (поиск и фильтры со страницы списка, пустое состояние поиска), 6 (тест авторизации), 8 (поиск и фильтры в приёмке). Архитектура: [00-architecture.md](00-architecture.md), 2.1, 3.1–3.2.
+Requirements: 2.4 (search and filters), 3 (search and filters from the list page, empty search state), 6 (authorization test), 8 (search and filters in acceptance). Architecture: [00-architecture.md](00-architecture.md), 2.1, 3.1–3.2.
 
 ---
 
-## 1. Объём
+## 1. Scope
 
-**Входит**
+**In scope**
 
-- Параметры `search`, `status`, `priority`, `due` у `GET /api/lists/:listId/tasks`, DTO query-параметров.
-- `GET /api/tasks` — задачи всех списков пользователя с теми же параметрами и сортировкой.
-- Фронтенд:
-  - панель поиска и фильтров `TaskFilters`;
-  - фильтры в query-параметрах `q`, `status`, `priority`, `due`;
-  - «Reset filters» и состояние «No tasks match»;
-  - «All tasks»: маршрут `/tasks`, пункт в боковой панели, название списка в строке задачи, выбор списка в диалоге New task.
-- Тесты, README.
+- The `search`, `status`, `priority`, `due` parameters of `GET /api/lists/:listId/tasks`, a query parameter DTO.
+- `GET /api/tasks`: tasks of all of the user's lists with the same parameters and sorting.
+- Frontend:
+  - the `TaskFilters` search and filter panel;
+  - filters in the query parameters `q`, `status`, `priority`, `due`;
+  - "Reset filters" and the "No tasks match" state;
+  - "All tasks": the `/tasks` route, an item in the sidebar, the list name in the task row, a list select in the New task dialog.
+- Tests, README.
 
-**Не входит**
+**Out of scope**
 
-| Что | Когда |
+| What | When |
 |---|---|
-| Уведомления, переход из уведомления к списку | F5 |
-| Строки задач карточками и боковая панель на узком экране | F6 |
+| Notifications, going from a notification to its list | F5 |
+| Task rows as cards and the sidebar on a narrow screen | F6 |
 
-База данных не меняется: `searchText` и индекс (`userId`, `dueDate`) есть с F3.
+The database does not change: `searchText` and the (`userId`, `dueDate`) index exist since F3.
 
 ---
 
-## 2. Бэкенд
+## 2. Backend
 
-### 2.1. Файлы
+### 2.1. Files
 
 ```
 src/tasks/
-  dto/task-query.dto.ts   search, status, priority, due — все необязательные
+  dto/task-query.dto.ts   search, status, priority, due — all optional
   task-values.ts          + DUE_FILTERS (satisfies readonly DueFilter[])
-  task-filter.ts          taskWhere() — условие Prisma; searchMatcher() — подстрока в коде
-  tasks.service.ts        find(userId, query, listId?); findInList проверяет владельца
-  tasks.controller.ts     + GET /api/tasks; @Query() у обоих списочных запросов
+  task-filter.ts          taskWhere() — the Prisma condition; searchMatcher() — substring in code
+  tasks.service.ts        find(userId, query, listId?); findInList checks the owner
+  tasks.controller.ts     + GET /api/tasks; @Query() on both list queries
 shared/src/index.ts       DueFilter, TaskQuery
 ```
 
-### 2.2. Эндпоинты
+### 2.2. Endpoints
 
-| Метод | Путь | Параметры | Ответ |
+| Method | Path | Parameters | Response |
 |---|---|---|---|
-| GET | `/api/lists/:listId/tasks` | `search`, `status`, `priority`, `due` | 200: задачи списка; чужой список — 404 |
-| GET | `/api/tasks` | `search`, `status`, `priority`, `due` | 200: задачи всех списков пользователя |
+| GET | `/api/lists/:listId/tasks` | `search`, `status`, `priority`, `due` | 200: the list's tasks; another user's list gives 404 |
+| GET | `/api/tasks` | `search`, `status`, `priority`, `due` | 200: tasks of all of the user's lists |
 
-Ответ — те же объекты задач, что в F3, в порядке spec 7.4. Пустой результат — `[]`.
+The response holds the same task objects as in F3, in the order of spec 7.4. An empty result is `[]`.
 
-### 2.3. Проверка параметров
+### 2.3. Parameter validation
 
-- **`search`** — строка; обрезка пробелов, затем до 200 символов (`@MaxTextLength`, как у полей задачи). Пустая строка после обрезки — без условия.
-- **`status`**, **`priority`** — `@IsIn` по `TASK_STATUSES` и `TASK_PRIORITIES`.
-- **`due`** — `@IsIn(DUE_FILTERS)`: `overdue`, `today`, `week`, `all`.
-- Неверное значение, пустое значение (`?status=`), повтор параметра (`?status=TODO&status=DONE` приходит массивом) и неизвестный параметр дают 400 `VALIDATION_ERROR` с `details` — через глобальный `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`). Так закрывается замечание I3 ревью F3.
+- **`search`**: a string; whitespace trimmed, then up to 200 characters (`@MaxTextLength`, like the task fields). An empty string after trimming adds no condition.
+- **`status`**, **`priority`**: `@IsIn` over `TASK_STATUSES` and `TASK_PRIORITIES`.
+- **`due`**: `@IsIn(DUE_FILTERS)`: `overdue`, `today`, `week`, `all`.
+- An invalid value, an empty value (`?status=`), a repeated parameter (`?status=TODO&status=DONE` arrives as an array) and an unknown parameter give 400 `VALIDATION_ERROR` with `details`, through the global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`). This closes finding I3 of the F3 review.
 
-### 2.4. Условие запроса
+### 2.4. Query condition
 
-Все условия объединяются через `AND`, поэтому `status` и условие `overdue` не перетирают друг друга. `D` — `Clock.today()`.
+All conditions are combined with `AND`, so `status` and the `overdue` condition do not overwrite each other. `D` is `Clock.today()`.
 
-| Параметр | Условие Prisma |
+| Parameter | Prisma condition |
 |---|---|
-| всегда | `userId`; у запроса по списку — ещё `listId` после `findOwned()` |
-| `search` | ~~`searchText: { contains: search.toLowerCase() }`~~ — в коде, см. ниже |
-| `status`, `priority` | равенство |
-| `due=overdue` | `dueDate < D` и `status ≠ DONE` |
+| always | `userId`; for a list query also `listId` after `findOwned()` |
+| `search` | ~~`searchText: { contains: search.toLowerCase() }`~~ — in code, see below |
+| `status`, `priority` | equality |
+| `due=overdue` | `dueDate < D` and `status ≠ DONE` |
 | `due=today` | `dueDate = D` |
 | `due=week` | `D ≤ dueDate ≤ addDays(D, 6)` |
-| `due=all` или нет | без условия, в том числе задачи без срока |
+| `due=all` or absent | no condition, tasks without a due date included |
 
-- `dueDate < D` в SQL не выбирает задачи без срока (`NULL`), отдельное условие не нужно.
-- Сортировка — `compareTasks()` из F3, в коде.
-- **Проверить при реализации:** экранирует ли Prisma `%` и `_` в `contains` для SQLite. Если нет — подстрока ищется в коде по `searchText.includes()` после выборки с остальными условиями. Тест: поиск `50%` не находит `500`.
-  - Факт (2026-12-12): не экранирует — `50%` находил `Version 500`. Подстрока ищется в коде (`searchMatcher()`), в `taskWhere()` поиска нет.
+- `dueDate < D` in SQL does not select tasks without a due date (`NULL`), so no separate condition is needed.
+- Sorting is `compareTasks()` from F3, in code.
+- **Check during implementation:** whether Prisma escapes `%` and `_` in `contains` for SQLite. If not, the substring is matched in code with `searchText.includes()` after selecting with the other conditions. Test: searching `50%` does not find `500`.
+  - Actual (2026-12-12): it does not escape: `50%` found `Version 500`. The substring is matched in code (`searchMatcher()`); `taskWhere()` has no search.
 
 ---
 
@@ -105,156 +105,156 @@ export interface TaskQuery {
 
 ---
 
-## 4. Фронтенд
+## 4. Frontend
 
-### 4.1. Файлы
+### 4.1. Files
 
 ```
 app.routes.ts                     + /tasks → TaskListPage
 features/tasks/
-  tasks-api.ts                    tasksUrl(listId?) — /api/lists/:id/tasks или /api/tasks
-  task-query.ts                   разбор query-параметров адреса в TaskQuery и обратно
+  tasks-api.ts                    tasksUrl(listId?) — /api/lists/:id/tasks or /api/tasks
+  task-query.ts                   parsing the address query parameters into TaskQuery and back
   task-options.ts                 + DUE_OPTIONS (Overdue, Today, Next 7 days, All)
-  task-filters/                   TaskFilters — поле поиска и три MatSelect, Reset filters
-  task-list-page/                 режим «All tasks», фильтры, «No tasks match»
-  task-item/                      + listName — название списка в «All tasks»
-  task-dialog/                    + выбор списка, если listId не передан
-layout/lists-sidebar/             + пункт «All tasks» над списками
+  task-filters/                   TaskFilters — search field and three MatSelects, Reset filters
+  task-list-page/                 "All tasks" mode, filters, "No tasks match"
+  task-item/                      + listName — the list name in "All tasks"
+  task-dialog/                    + a list select when no listId is passed
+layout/lists-sidebar/             + the "All tasks" item above the lists
 ```
 
-### 4.2. Фильтры в адресе (spec 9.1)
+### 4.2. Filters in the address (spec 9.1)
 
-- Источник состояния — query-параметры `q`, `status`, `priority`, `due`. `TaskListPage` получает их через inputs (`withComponentInputBinding` уже включён) и строит `TaskQuery`:
-  - значения не из допустимого набора игнорируются, как будто параметра нет: иначе ссылка с `?status=FOO` давала бы toast с ошибкой 400;
-  - `q` обрезается по краям и до 200 символов;
-  - `due=all` равен отсутствию параметра.
-- Изменение фильтра — `router.navigate` на тот же путь с новыми query-параметрами и `replaceUrl: true`: «Назад» уводит со страницы, а не перебирает фильтры. Пустые значения в адрес не пишутся.
-- `httpResource` получает `{ url, params }`: при смене фильтра задачи загружаются заново. Параметр `q` уходит на сервер как `search`.
-- Ссылки боковой панели ведут без query-параметров: при переходе к другому списку или в «All tasks» фильтры сбрасываются.
+- The source of state is the query parameters `q`, `status`, `priority`, `due`. `TaskListPage` gets them through inputs (`withComponentInputBinding` is already on) and builds a `TaskQuery`:
+  - values outside the allowed set are ignored as if the parameter were absent: otherwise a link with `?status=FOO` would give a toast with a 400 error;
+  - `q` is trimmed and cut to 200 characters;
+  - `due=all` equals no parameter.
+- Changing a filter is a `router.navigate` to the same path with new query parameters and `replaceUrl: true`: "Back" leaves the page instead of stepping through filters. Empty values are not written to the address.
+- `httpResource` gets `{ url, params }`: on a filter change the tasks are loaded again. The `q` parameter is sent to the server as `search`.
+- The sidebar links have no query parameters: going to another list or to "All tasks" resets the filters.
 
 ### 4.3. `TaskFilters` (spec 9.4)
 
-- Input — текущий `TaskQuery`, output — новый `TaskQuery`. Сам адрес не трогает.
-- **Поиск:** `<input matInput type="search" maxlength="200">` с иконкой. Таймер 300 мс сбрасывается при каждом вводе; значение уходит, когда ввод затих. Когда запрос меняется снаружи (Reset filters), поле показывает новое значение.
-- **Status, Priority, Due** — `MatSelect` с пунктами «All …» (значение `null`). Выбор уходит сразу.
-  - Факт (2026-12-12): значение пункта «All» — строка `'all'`, а не `null`: `MatSelect` считает пункт с `null` сбросом и показывает пустое поле вместо «All». Подпись пункта — «All».
-- **Reset filters** — видна, если задан поиск или хотя бы один фильтр. Сбрасывает всё, в том числе поиск.
-- Раскладка — строка с переносом (`flex-wrap`); карточки на узком экране — F6.
+- Input: the current `TaskQuery`; output: a new `TaskQuery`. It does not touch the address itself.
+- **Search:** `<input matInput type="search" maxlength="200">` with an icon. A 300 ms timer restarts on every keystroke; the value is sent when typing stops. When the query changes from outside (Reset filters), the field shows the new value.
+- **Status, Priority, Due**: `MatSelect` with "All …" items (value `null`). A selection is sent right away.
+  - Actual (2026-12-12): the value of the "All" item is the string `'all'`, not `null`: `MatSelect` treats an item with `null` as a reset and shows an empty field instead of "All". The item label is "All".
+- **Reset filters** is visible if a search or at least one filter is set. It resets everything, the search included.
+- Layout: a wrapping row (`flex-wrap`); cards on a narrow screen are F6.
 
 ### 4.4. `TaskListPage`
 
-- `listId` становится необязательным input: нет его — режим «All tasks».
-- **Заголовок:** название списка или «All tasks». Под ним — `TaskFilters`.
-- **Пустые состояния (spec 9.6):**
-  - задач нет и фильтров нет — «No tasks yet» и «New task», как в F3;
-  - задач нет, но задан поиск или фильтр — «No tasks match» и «Reset filters».
-- **«All tasks»:**
-  - запрос `/api/tasks` уходит сразу, без ожидания списка в store;
-  - у каждой строки — название списка из `ListsStore` по `listId`;
-  - New task открывает диалог без `listId`; если списков нет, кнопка недоступна, а пустое состояние подсказывает сначала создать список;
-  - логика «List not found» и 404 из F3 — только в режиме списка.
-- После изменений — как в F3: перезагрузка задач и `ListsStore.refresh()`. Задача, которая перестала подходить под фильтр (например, стала `DONE` при фильтре `TODO`), после перезагрузки пропадает.
+- `listId` becomes an optional input: without it the page is in "All tasks" mode.
+- **Heading:** the list name or "All tasks". `TaskFilters` below it.
+- **Empty states (spec 9.6):**
+  - no tasks and no filters: "No tasks yet" and "New task", as in F3;
+  - no tasks, but a search or filter is set: "No tasks match" and "Reset filters".
+- **"All tasks":**
+  - the `/api/tasks` request is sent right away, without waiting for the list in the store;
+  - each row shows the list name from `ListsStore` by `listId`;
+  - New task opens the dialog without a `listId`; if there are no lists, the button is disabled and the empty state suggests creating a list first;
+  - the "List not found" and 404 logic from F3 applies only in list mode.
+- After changes, as in F3: reload the tasks and `ListsStore.refresh()`. A task that no longer matches the filter (for example, it became `DONE` under the `TODO` filter) disappears after the reload.
 
-### 4.5. `TaskItem` и `TaskDialog` (spec 9.3)
+### 4.5. `TaskItem` and `TaskDialog` (spec 9.3)
 
-- **`TaskItem`:** input `listName` (по умолчанию `null`); если задан, в строке — иконка папки и название списка.
-- **`TaskDialog`:** `listId` в данных становится необязательным.
-  - Создание без `listId` — поле List (`MatSelect` по спискам из `ListsStore`), обязательное, без выбора по умолчанию; ошибка «Choose a list».
-  - Редактирование — без поля List: перенос задачи не поддерживается (spec 7.3).
+- **`TaskItem`:** a `listName` input (`null` by default); when set, the row shows a folder icon and the list name.
+- **`TaskDialog`:** `listId` in the data becomes optional.
+  - Creating without a `listId` shows a List field (`MatSelect` over the lists from `ListsStore`), required, with no default choice; error "Choose a list".
+  - Editing has no List field: moving a task is not supported (spec 7.3).
 
-### 4.6. Боковая панель (spec 9.2)
+### 4.6. Sidebar (spec 9.2)
 
-- Над заголовком Lists — ссылка «All tasks» на `/tasks` с иконкой, `routerLinkActive` и `ariaCurrentWhenActive`, как у списков.
-- Маршрут `/tasks` — дочерний у `Shell`, поэтому защищён тем же `authGuard`. Перенаправление с `/` не меняется: на первый список.
+- Above the Lists heading, an "All tasks" link to `/tasks` with an icon, `routerLinkActive` and `ariaCurrentWhenActive`, like the lists.
+- The `/tasks` route is a child of `Shell`, so the same `authGuard` protects it. The redirect from `/` does not change: to the first list.
 
 ---
 
 ## 5. WebSocket
 
-Не меняется.
+No changes.
 
 ---
 
-## 6. Тесты
+## 6. Tests
 
-**Бэкенд** (агент `test-writer`, `test/task-filters.e2e-spec.ts`; `Clock` подменён значением, которое тест может менять)
+**Backend** (the `test-writer` agent, `test/task-filters.e2e-spec.ts`; `Clock` replaced with a value the test can change)
 
-- **Границы `due` (spec 10.2)** на задачах со сроком `D-1`, `D`, `D+6`, `D+7`, без срока и `DONE` со сроком `D-1`:
-  - `overdue` — только `D-1` не `DONE`;
-  - `today` — `D`, в том числе `DONE`;
-  - `week` — от `D` до `D+6` включительно; `D+7` и `D-1` нет;
-  - `all` и без параметра — все, в том числе без срока.
-- Неделя через границу месяца и года (`D = 2026-12-28` → `2027-01-03`).
-- **Поиск (spec 10.2):** кириллица без учёта регистра (`привет` и `МИР` находят `Привет МИР`), поиск в описании, подстрока, пробелы по краям, `%` и `_` как обычные символы, нет совпадений — `[]`.
-- `status`, `priority` и сочетание всех параметров через «И».
-- **Проверка параметров:** неверные `status`, `priority`, `due`; `search` длиннее 200; пустое значение; повтор параметра; неизвестный параметр — 400 с `details`.
-- **`GET /api/tasks`:** задачи из всех списков пользователя в порядке spec 7.4, те же фильтры, 401 без сессии.
-- **Изоляция (spec 10.1):** в `GET /api/tasks` у B нет задач A, в том числе с фильтрами и поиском по названию задачи A; фильтры у `GET` по чужому списку — по-прежнему 404.
+- **`due` boundaries (spec 10.2)** on tasks due `D-1`, `D`, `D+6`, `D+7`, without a due date, and a `DONE` task due `D-1`:
+  - `overdue`: only `D-1` that is not `DONE`;
+  - `today`: `D`, `DONE` included;
+  - `week`: from `D` to `D+6` inclusive; not `D+7` or `D-1`;
+  - `all` and no parameter: all of them, including the one without a due date.
+- A week across a month and year boundary (`D = 2026-12-28` → `2027-01-03`).
+- **Search (spec 10.2):** case-insensitive Cyrillic (a lowercase word and an uppercase word both find a mixed-case title), search in the description, a substring, whitespace at the edges, `%` and `_` as plain characters, no matches gives `[]`.
+- `status`, `priority` and all parameters combined with "AND".
+- **Parameter validation:** invalid `status`, `priority`, `due`; `search` longer than 200; an empty value; a repeated parameter; an unknown parameter: 400 with `details`.
+- **`GET /api/tasks`:** tasks from all of the user's lists in the order of spec 7.4, the same filters, 401 without a session.
+- **Isolation (spec 10.1):** B's `GET /api/tasks` has none of A's tasks, also with filters and a search by the title of A's task; filters on `GET` of another user's list still give 404.
 
-**Фронтенд** (агент `frontend-test-writer`)
+**Frontend** (the `frontend-test-writer` agent)
 
-- `task-query.ts`: разбор адреса — недопустимые значения игнорируются, `q` обрезается, `due=all` равен отсутствию; обратное преобразование без пустых значений.
-- `TaskFilters` (фейковые таймеры): поиск уходит через 300 мс после последнего ввода и не раньше; выбор фильтра уходит сразу; Reset filters видна только при заданном фильтре и сбрасывает всё.
-- `TaskListPage`: параметры запроса из адреса; режим «All tasks» запрашивает `/api/tasks`; смена фильтра — навигация с `replaceUrl`; «No tasks match» с Reset filters и «No tasks yet» — с настоящим шаблоном (замечание аудитора F3).
-- `TaskItem`: название списка показывается только в «All tasks».
-- `TaskDialog`: в «All tasks» список обязателен, задача создаётся в выбранном списке; при редактировании поля List нет.
-- `ListsSidebar`: ссылка «All tasks».
+- `task-query.ts`: parsing the address: invalid values are ignored, `q` is trimmed, `due=all` equals absence; the reverse conversion has no empty values.
+- `TaskFilters` (fake timers): the search is sent 300 ms after the last keystroke and not earlier; a filter selection is sent right away; Reset filters is visible only with a filter set and resets everything.
+- `TaskListPage`: request parameters from the address; "All tasks" mode requests `/api/tasks`; a filter change navigates with `replaceUrl`; "No tasks match" with Reset filters and "No tasks yet" with the real template (F3 auditor finding).
+- `TaskItem`: the list name is shown only in "All tasks".
+- `TaskDialog`: in "All tasks" the list is required and the task is created in the chosen list; editing has no List field.
+- `ListsSidebar`: the "All tasks" link.
 
 ---
 
 ## 7. README
 
-- API: параметры `search`, `status`, `priority`, `due` и их правила (таблица категорий срока, «И», 400 на неверные и неизвестные параметры); строка `GET /api/tasks` в таблице; пометка «coming with F4» убирается.
-- Описание интерфейса не нужно: README описывает API и запуск.
-- Tests: что покрыто в F4.
+- API: the `search`, `status`, `priority`, `due` parameters and their rules (a table of due categories, "AND", 400 on invalid and unknown parameters); a `GET /api/tasks` row in the table; the "coming with F4" note is removed.
+- No UI description is needed: the README describes the API and how to run the app.
+- Tests: what F4 covers.
 
 ---
 
-## 8. Изменения в spec и архитектуре
+## 8. Changes to the spec and the architecture
 
-Решения spec не меняются, добавляются уточнения:
+The spec decisions do not change; clarifications are added:
 
 - **spec 7.4:**
-  - `search` обрезается по краям, пустой — без условия; `%` и `_` ищутся как обычные символы;
-  - неверное, пустое или повторённое значение параметра и неизвестный параметр — 400 `VALIDATION_ERROR` с `details`.
-- **spec 9.1:** недопустимые значения фильтров в адресе игнорируются; изменение фильтра заменяет запись в истории; при переходе к другому списку фильтры сбрасываются.
-- **spec 9.4:** «Reset filters» видна при заданном поиске или фильтре и сбрасывает и поиск тоже.
-- **spec 9.6:** «All tasks» без списков — New task недоступна, пустое состояние подсказывает создать список.
-- **Архитектура:**
-  - 2.1 `TasksModule` — `find()` с необязательным `listId`, `taskWhere()`; пометка I3 о DTO — по факту;
-  - 3.1 — `TaskFilters`, `task-query.ts`, «All tasks» в боковой панели;
-  - 3.2 — источник фильтров — адрес.
+  - `search` is trimmed at the edges, an empty one adds no condition; `%` and `_` are matched as plain characters;
+  - an invalid, empty or repeated parameter value and an unknown parameter give 400 `VALIDATION_ERROR` with `details`.
+- **spec 9.1:** invalid filter values in the address are ignored; a filter change replaces the history entry; going to another list resets the filters.
+- **spec 9.4:** "Reset filters" is visible with a search or filter set and resets the search too.
+- **spec 9.6:** "All tasks" without lists: New task is disabled, the empty state suggests creating a list.
+- **Architecture:**
+  - 2.1 `TasksModule`: `find()` with an optional `listId`, `taskWhere()`; the I3 note on the DTO as built;
+  - 3.1: `TaskFilters`, `task-query.ts`, "All tasks" in the sidebar;
+  - 3.2: the address is the source of the filters.
 
 ---
 
-## 9. Шаги плана реализации
+## 9. Implementation plan steps
 
-| Шаг в разделе 7, F4 | Что входит |
+| Step in section 7, F4 | What it covers |
 |---|---|
-| План утверждён | Этот файл |
-| Бэкенд: параметры `search`, `status`, `priority`, `due` | Разделы 2 и 3. Делается вместе со следующим шагом: оба запроса идут через один метод `find()`. Проверка запуском на временной базе |
-| Бэкенд: `GET /api/tasks` | Вместе с предыдущим, отмечаются вместе |
-| Фронтенд: поиск, фильтры, query-параметры, «Reset filters», «No tasks match» | 4.2–4.4 без «All tasks» |
-| Фронтенд: «All tasks» | 4.4–4.6 |
-| Тесты: границы `due`, поиск по кириллице | Раздел 6, бэкенд. Делается вместе со следующим шагом: один файл тестов |
-| Тест: в `GET /api/tasks` у B нет задач A | Вместе с предыдущим, отмечаются вместе |
-| **Тесты фронтенда (добавлено)** | Раздел 6, фронтенд |
-| **`security-reviewer` (добавлено)** | Новый эндпоинт и query-параметры: владелец, 404, проверка ввода, подстановка в `LIKE` |
-| **Вручную (добавлено)** | Поиск по кириллице, фильтры, обновление страницы с фильтрами, Reset filters, «All tasks», создание задачи из «All tasks» |
-| **README (добавлено)** | Раздел 7 |
-| Коммит | До него — `requirements-auditor` по spec 7.3, 7.4, 9.1–9.4, 9.6, 10.1, 10.2 |
+| Plan approved | This file |
+| Backend: the `search`, `status`, `priority`, `due` parameters | Sections 2 and 3. Done together with the next step: both queries go through one `find()` method. Checked by running against a temporary database |
+| Backend: `GET /api/tasks` | Together with the previous one, checked together |
+| Frontend: search, filters, query parameters, "Reset filters", "No tasks match" | 4.2–4.4 without "All tasks" |
+| Frontend: "All tasks" | 4.4–4.6 |
+| Tests: `due` boundaries, Cyrillic search | Section 6, backend. Done together with the next step: one test file |
+| Test: B's `GET /api/tasks` has none of A's tasks | Together with the previous one, checked together |
+| **Frontend tests (added)** | Section 6, frontend |
+| **`security-reviewer` (added)** | A new endpoint and query parameters: owner, 404, input validation, injection into `LIKE` |
+| **Manually (added)** | Cyrillic search, filters, reloading the page with filters, Reset filters, "All tasks", creating a task from "All tasks" |
+| **README (added)** | Section 7 |
+| Commit | Before it, `requirements-auditor` on spec 7.3, 7.4, 9.1–9.4, 9.6, 10.1, 10.2 |
 
-После утверждения плана новые шаги вносятся в `docs/implementation-plan.md` с пометкой «(добавлено)».
+Once the plan is approved, the new steps go into `docs/implementation-plan.md` marked "(added)".
 
 ---
 
-## 10. Исправления после `security-reviewer` (2026-12-12)
+## 10. Fixes after `security-reviewer` (2026-12-12)
 
-Критических, высоких и средних замечаний нет, изоляция пользователей соблюдена. Исправлены низкие:
+No critical, high or medium findings; user isolation holds. The low ones were fixed:
 
-| Замечание | Исправление |
+| Finding | Fix |
 |---|---|
-| L1: роутер заполняет inputs и из query-параметров, поэтому `/tasks?listId=7` открывал список 7 под адресом «All tasks», а с чужим id — toast «List not found». Утечки нет: адрес запроса — из store, сервер проверяет владельца | Режим страницы — `data.mode` маршрута (`list` или `all`): роутер применяет `data` последней, query её не перекроет. В режиме `all` `listId` не читается. Тест страницы с `?listId=` в «All tasks» |
-| L2: `GET /api/tasks` выбирает все задачи пользователя, поиск не сужает выборку в базе; запрос приводился к нижнему регистру для каждой задачи | `searchMatcher()` приводит запрос один раз. Выборка всех задач оставлена: пагинации нет по spec 7.4, бэкенд слушает только `127.0.0.1` |
+| L1: the router also fills inputs from query parameters, so `/tasks?listId=7` opened list 7 under the "All tasks" address, and with another user's id showed a "List not found" toast. No leak: the request URL comes from the store and the server checks the owner | The page mode is the route's `data.mode` (`list` or `all`): the router applies `data` last, so a query cannot override it. In `all` mode `listId` is not read. A page test with `?listId=` in "All tasks" |
+| L2: `GET /api/tasks` selects all of the user's tasks, and the search does not narrow the selection in the database; the query was lowercased for every task | `searchMatcher()` lowercases the query once. Selecting all tasks stays: there is no pagination per spec 7.4, and the backend listens on `127.0.0.1` only |
 
-Не исправлялось по решению: I1 (ключи `__proto__`, `constructor` и имена встроенных методов в query молча отбрасываются, ответ 200), I2 (обрезка `q` до 200 символов может разрезать эмодзи, и запрос по такой ссылке падает), I3 (поиск с переводом строки находит совпадение на стыке названия и описания — только свои данные), I4 (дополнительная проверка `userId` в `taskWhere()`), а также дополнительные тесты из отчёта, кроме теста на L1.
+Not fixed by decision: I1 (`__proto__`, `constructor` and built-in method names in the query are silently dropped, response 200), I2 (cutting `q` to 200 characters can split an emoji, and a request from such a link fails), I3 (a search with a newline finds a match across the title and description boundary: only the user's own data), I4 (an extra `userId` check in `taskWhere()`), and the additional tests from the report except the test for L1.

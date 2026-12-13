@@ -28,9 +28,6 @@ import { ListNameDto } from './dto/list-name.dto.js';
 import { ListDto, toTaskList } from './dto/list.dto.js';
 import { ListsService } from './lists.service.js';
 
-// Списки текущего пользователя (spec 7.3). Маршруты закрыты глобальным
-// JwtAuthGuard; владелец берётся только из сессии (@CurrentUser), никогда
-// из тела или пути.
 @ApiTags('lists')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ description: 'No valid session' })
@@ -75,7 +72,6 @@ export class ListsController {
     return toTaskList(list);
   }
 
-  // С F3 вместе со списком удаляются его задачи (spec 4, решение 4).
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a list' })

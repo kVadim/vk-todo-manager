@@ -20,10 +20,7 @@ unchecked steps.
   time, in order. After each step, stop, report what was done and wait
   for the user to review it. Start the next step only after approval.
 - Mark a step `[x]` only after the user approves it, never in advance.
-- While writing code, add temporary comments in Russian above each
-  function and at every non-obvious place, to make review easier. They
-  are removed before submission (docs/implementation-plan.md, section 9).
-  Until then this overrides any "avoid code comments" rule.
+- Code comments only for genuinely confusing logic: short and in English.
 
 ## Stack
 - Node.js 22 LTS (>= 22.22.3), npm workspaces
@@ -136,4 +133,4 @@ Spec decisions that are easy to miss (not built yet):
 - Lint and typecheck are clean
 - README is updated if API, WebSocket messages or env variables changed
 - Approved steps are checked in docs/implementation-plan.md, following
-  the rules at the top of that file (date, "Факт:" notes for deviations)
+  the rules at the top of that file (date, "Actual:" notes for deviations)

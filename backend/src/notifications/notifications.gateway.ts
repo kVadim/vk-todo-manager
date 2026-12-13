@@ -21,57 +21,30 @@ import { NotificationsService } from './notifications.service.js';
 import { sessionCookieOf } from './session-cookie.js';
 import { parseClientMessage } from './ws-messages.js';
 
-// Код закрытия, если cookie нет, она недействительна или Origin чужой
-// (spec 8.1).
 export const UNAUTHORIZED_CLOSE_CODE = 4401;
-// Код закрытия при ошибке сервера во время подключения (RFC 6455).
 const INTERNAL_ERROR_CLOSE_CODE = 1011;
-// Код закрытия при нарушении пределов ниже (RFC 6455, policy violation).
 export const POLICY_VIOLATION_CLOSE_CODE = 1008;
-// Предел размера сообщения клиента. Сообщения у нас короткие; больше —
-// ws закрывает соединение с кодом 1009.
 const MAX_MESSAGE_BYTES = 16 * 1024;
-// Пределы против перегрузки одним пользователем (замечания M1 и M2
-// security-reviewer в F5). Вкладок у человека — единицы; 10 сообщений в
-// очереди одного соединения клиент приложения не набирает никогда.
 export const MAX_CONNECTIONS_PER_USER = 10;
 export const MAX_PENDING_MESSAGES = 10;
-// Клиент не читает, а данные копятся в буфере сокета: дальше — обрыв, иначе
-// буфер рос бы до нехватки памяти.
 const MAX_BUFFERED_BYTES = 1024 * 1024;
 
-// Состояние одного соединения (архитектура 2.5).
 interface Connection {
   client: WebSocket;
   userId: number;
   settings: NotificationSettings;
   timer?: ReturnType<typeof setInterval>;
-  // Id из последней отправки в это соединение, через перевод строки: тик
-  // шлёт набор, только если они изменились (spec 8.3).
   lastIds?: string;
-  // Соединение закрылось: таймер не запускать, ничего не слать.
   closed: boolean;
-  // Сообщения соединения обрабатываются по очереди: каждое — запросы к
-  // SQLite, а better-sqlite3 выполняет их в главном потоке. Без очереди
-  // поток сообщений одной вкладки тормозил бы сервер для всех, а ответы
-  // приходили бы не по порядку.
   queue: Promise<void>;
-  // Сообщений в очереди: больше MAX_PENDING_MESSAGES — закрытие с 1008.
   pending: number;
 }
 
-// Уведомления по WebSocket на /ws (spec 8). Сообщения клиента разбираются
-// вручную, без @SubscribeMessage: обработчик вешается на сокет только после
-// проверки при подключении, поэтому сообщение до проверки обработать
-// нельзя, а глобальные guard и filter, рассчитанные на HTTP, сюда не
-// вмешиваются. Ошибки не бросаются наружу — исключение в обработчике сокета
-// уронило бы процесс; клиент получает событие error (spec 8.4).
 @WebSocketGateway({ path: '/ws', maxPayload: MAX_MESSAGE_BYTES })
 export class NotificationsGateway
   implements OnGatewayConnection, OnGatewayDisconnect
 {
   private readonly logger = new Logger(NotificationsGateway.name);
-  // userId → открытые соединения (вкладки) пользователя.
   private readonly connections = new Map<number, Set<Connection>>();
   private readonly byClient = new Map<WebSocket, Connection>();
   private readonly allowedOrigin: string;
@@ -87,10 +60,6 @@ export class NotificationsGateway
     ).origin;
   }
 
-  // Подключение (spec 8.1, 8.3): Origin, затем cookie той же проверкой, что
-  // у HTTP-guard'а; иначе 4401. Соединений у пользователя уже
-  // MAX_CONNECTIONS_PER_USER — 1008. После проверки — subscribed с
-  // настройками, набор с reason connect (даже пустой) и таймер.
   async handleConnection(
     client: WebSocket,
     request: IncomingMessage,
@@ -104,13 +73,10 @@ export class NotificationsGateway
         client.close(UNAUTHORIZED_CLOSE_CODE, 'Unauthorized');
         return;
       }
-      // Клиент ушёл, пока шла проверка.
       if (client.readyState !== client.OPEN) {
         return;
       }
 
-      // Проверка и регистрация — без await между ними: два одновременных
-      // подключения не проскочат предел вдвоём.
       if (this.connectionsOf(user.id).length >= MAX_CONNECTIONS_PER_USER) {
         client.close(POLICY_VIOLATION_CLOSE_CODE, 'Too many connections');
         return;
@@ -129,8 +95,6 @@ export class NotificationsGateway
         this.enqueue(connection, data, isBinary);
       });
 
-      // Первые сообщения — тоже через очередь: ответ на раннее сообщение
-      // клиента не обгонит набор connect.
       connection.queue = this.greet(connection);
       await connection.queue;
     } catch (error) {
@@ -139,7 +103,6 @@ export class NotificationsGateway
     }
   }
 
-  // Отключение: остановить таймер и забыть соединение.
   handleDisconnect(client: WebSocket): void {
     const connection = this.byClient.get(client);
     if (!connection) {
@@ -157,8 +120,6 @@ export class NotificationsGateway
     }
   }
 
-  // Тик для всех соединений сразу. Тесты могут вызвать его напрямую, не
-  // дожидаясь интервала (spec 10.3).
   async tickAll(): Promise<void> {
     await Promise.all(
       [...this.byClient.values()].map((connection) =>
@@ -178,8 +139,6 @@ export class NotificationsGateway
     }
   }
 
-  // subscribed, набор connect и таймер. Ошибка — закрытие с 1011; очередь
-  // при этом не остаётся отклонённой.
   private async greet(connection: Connection): Promise<void> {
     try {
       this.send(connection, { event: 'subscribed', data: connection.settings });
@@ -191,8 +150,6 @@ export class NotificationsGateway
     }
   }
 
-  // Сообщение — в очередь соединения. Очередь переполнена — закрытие с
-  // 1008: так себя ведёт только клиент, который шлёт сообщения потоком.
   private enqueue(
     connection: Connection,
     data: RawData,
@@ -211,7 +168,6 @@ export class NotificationsGateway
       });
   }
 
-  // Обработчик сам ловит свои ошибки, поэтому очередь не отклоняется.
   private async handleMessage(
     connection: Connection,
     data: RawData,
@@ -240,8 +196,6 @@ export class NotificationsGateway
     }
   }
 
-  // subscribe (spec 8.3): сохранить настройки, во всех соединениях
-  // пользователя перезапустить таймер, отправить subscribed и набор.
   private async subscribe(
     userId: number,
     settings: NotificationSettings,
@@ -256,8 +210,6 @@ export class NotificationsGateway
     });
   }
 
-  // ack (spec 8.3): сохранить прочтения и отправить набор во все
-  // соединения пользователя — счётчик обновится и в других вкладках.
   private async ack(connection: Connection, ids: string[]): Promise<void> {
     await this.notifications.ack(
       connection.userId,
@@ -270,8 +222,6 @@ export class NotificationsGateway
     );
   }
 
-  // Действие для каждого соединения пользователя. Ошибка в одной вкладке
-  // не мешает остальным: та получает error, остальные — свой набор.
   private async forEachConnection(
     userId: number,
     action: (connection: Connection) => Promise<void>,
@@ -286,17 +236,12 @@ export class NotificationsGateway
     }
   }
 
-  // Тик — в очередь соединения, как и сообщения: набор по таймеру не
-  // вклинится между ответами на сообщения, а сообщение, пришедшее после
-  // тика, обработается после него. Тик сам ловит свои ошибки.
   private enqueueTick(connection: Connection): Promise<void> {
     connection.queue = connection.queue.then(() => this.tick(connection));
 
     return connection.queue;
   }
 
-  // Тик таймера (spec 8.3): набор уходит, только если id изменились с
-  // прошлой отправки в это соединение.
   private async tick(connection: Connection): Promise<void> {
     if (connection.closed) {
       return;
@@ -359,7 +304,6 @@ export class NotificationsGateway
     if (connection.closed || client.readyState !== client.OPEN) {
       return;
     }
-    // Клиент давно не читает: оборвать, а не копить данные в памяти.
     if (client.bufferedAmount > MAX_BUFFERED_BYTES) {
       client.terminate();
       return;

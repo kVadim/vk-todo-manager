@@ -5,9 +5,7 @@ import {
   toQueryParams,
 } from './task-query';
 
-// Фильтры задач (spec 9.1, 9.4): разбор адреса, запись в адрес и в запрос API.
 describe('task query', () => {
-  // Недопустимые значения ведут себя как отсутствующий параметр.
   it('keeps valid values from the URL params', () => {
     expect(
       parseTaskQuery({

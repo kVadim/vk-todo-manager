@@ -1,5 +1,9 @@
 import { inject, Injectable } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import {
+  MatSnackBar,
+  type MatSnackBarRef,
+  type TextOnlySnackBar,
+} from '@angular/material/snack-bar';
 import type { Subscription } from 'rxjs';
 import { todayIsoDate } from '../../core/dates';
 import {
@@ -8,26 +12,20 @@ import {
 } from '../../core/notifications-socket';
 import { notificationText, summaryText } from './notification-text';
 
-// Отдельных toast подряд не больше трёх, остальные — одной сводкой
-// (spec 9.5).
 export const MAX_SEPARATE_TOASTS = 3;
 const TOAST_DURATION_MS = 5000;
 
-// Toast по наборам уведомлений (spec 9.5). MatSnackBar показывает одно
-// сообщение за раз, поэтому toast'ы идут очередью: следующий открывается,
-// когда закрылся предыдущий. Shell запускает при создании и
-// останавливает при уничтожении.
 @Injectable({ providedIn: 'root' })
 export class NotificationToasts {
   private readonly socket = inject(NotificationsSocket);
   private readonly snackBar = inject(MatSnackBar);
 
-  // Id уведомлений, о которых уже сказали, — до выхода из приложения.
   private readonly seen = new Set<string>();
   private readonly queue: string[] = [];
   private showing = false;
   private firstBatchDone = false;
   private subscription: Subscription | undefined;
+  private current: MatSnackBarRef<TextOnlySnackBar> | undefined;
 
   start(): void {
     this.stop();
@@ -42,11 +40,9 @@ export class NotificationToasts {
     this.seen.clear();
     this.queue.length = 0;
     this.firstBatchDone = false;
+    this.current?.dismiss();
   }
 
-  // Первый набор после входа — одна сводка. Следующие, в том числе после
-  // переподключения, — toast на каждое уведомление с новым id: сводка
-  // после каждого обрыва сети повторяла бы то, что пользователь уже видел.
   private onBatch(batch: NotificationsBatch): void {
     const fresh = batch.items.filter((item) => !this.seen.has(item.id));
     batch.items.forEach((item) => this.seen.add(item.id));
@@ -81,13 +77,14 @@ export class NotificationToasts {
     const text = this.queue.shift();
     if (text === undefined) {
       this.showing = false;
+      this.current = undefined;
       return;
     }
 
     this.showing = true;
-    this.snackBar
-      .open(text, 'Close', { duration: TOAST_DURATION_MS })
-      .afterDismissed()
-      .subscribe(() => this.showNext());
+    this.current = this.snackBar.open(text, 'Close', {
+      duration: TOAST_DURATION_MS,
+    });
+    this.current.afterDismissed().subscribe(() => this.showNext());
   }
 }

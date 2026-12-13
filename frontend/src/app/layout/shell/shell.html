@@ -1,6 +1,3 @@
-<!-- Шапка (spec 9.2). Справа — индикатор соединения, колокольчик
-     уведомлений и меню пользователя. На узком экране слева кнопка меню,
-     которая открывает боковую панель. -->
 <header class="shell__header">
   <mat-toolbar class="shell__toolbar">
     @if (isNarrow()) {
@@ -14,7 +11,6 @@
         <mat-icon>menu</mat-icon>
       </button>
     }
-    <!-- mat-icon сам ставит aria-hidden="true": иконка декоративная -->
     <mat-icon class="shell__logo">checklist</mat-icon>
     <span class="shell__name">To-Do Manager</span>
     <div class="shell__actions">
@@ -25,9 +21,6 @@
   </mat-toolbar>
 </header>
 
-<!-- Боковая панель и основная область. На широком экране панель открыта
-     всегда (side) и не закрывается по Escape; на узком выезжает поверх
-     контента (over) и закрывается фоном, Escape или переходом. -->
 <mat-sidenav-container class="shell__body">
   <mat-sidenav
     id="shell-sidenav"

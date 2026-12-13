@@ -20,10 +20,7 @@ function task(overrides: Partial<NotificationTask> = {}): NotificationTask {
   };
 }
 
-// Чистые правила набора уведомлений (spec 8.2): границы дат, статус DONE,
-// типы, прочитанные, порядок и формат id.
 describe('toNotifications', () => {
-  // D-1 — просрочено.
   it('treats a due date before today as overdue', () => {
     const [item] = toNotifications(
       [task({ dueDate: '2026-06-14' })],
@@ -35,14 +32,12 @@ describe('toNotifications', () => {
     expect(item?.type).toBe('overdue');
   });
 
-  // Границы окна due_soon: D и D+3 входят.
   it.each(['2026-06-15', '2026-06-18'])('treats %s as due_soon', (dueDate) => {
     const [item] = toNotifications([task({ dueDate })], TODAY, BOTH, new Set());
 
     expect(item?.type).toBe('due_soon');
   });
 
-  // D+4 уже за окном.
   it('ignores a task due four days from today', () => {
     expect(
       toNotifications(
@@ -71,7 +66,6 @@ describe('toNotifications', () => {
     ).toEqual([]);
   });
 
-  // Выключенный тип не попадает в набор, второй остаётся.
   it('returns only enabled types', () => {
     const tasks = [
       task({ id: 1, dueDate: '2026-06-14' }),
@@ -103,7 +97,6 @@ describe('toNotifications', () => {
     expect(items.map((item) => item.id)).toEqual(['due_soon:2:2026-06-16']);
   });
 
-  // Ack по старому сроку не скрывает уведомление с новым сроком.
   it('does not hide a task whose due date changed after ack', () => {
     const items = toNotifications(
       [task({ id: 1, dueDate: '2026-06-16' })],
@@ -115,7 +108,6 @@ describe('toNotifications', () => {
     expect(items).toHaveLength(1);
   });
 
-  // Сначала по сроку, при равном сроке по id задачи.
   it('sorts by due date, then by task id', () => {
     const items = toNotifications(
       [

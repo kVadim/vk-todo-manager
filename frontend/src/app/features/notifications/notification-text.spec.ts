@@ -16,7 +16,6 @@ function item(
   };
 }
 
-// Тексты уведомлений (spec 9.5).
 describe('notification text', () => {
   const today = '2026-12-10';
 

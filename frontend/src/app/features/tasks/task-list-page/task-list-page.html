@@ -13,15 +13,12 @@
     (queryChange)="changeQuery($event)"
   />
 
-  <!-- Место под полосу загрузки занято всегда: список не прыгает. -->
   <div class="task-list-page__progress">
     @if (tasks.isLoading()) {
       <mat-progress-bar mode="indeterminate" aria-label="Loading tasks" />
     }
   </div>
 
-  <!-- Ошибка оформлена как пустые состояния; текст ошибки — в toast
-       interceptor'а (spec 9.6). -->
   @if (tasks.error()) {
     <app-empty-state
       icon="cloud_off"
@@ -47,7 +44,6 @@
           </button>
         </app-empty-state>
       } @else if (noLists()) {
-        <!-- «All tasks» без единого списка: задачу некуда добавить. -->
         <app-empty-state
           icon="task_alt"
           title="No tasks yet"

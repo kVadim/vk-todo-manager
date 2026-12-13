@@ -26,15 +26,10 @@ import type {
 import { DUE_OPTIONS, PRIORITY_OPTIONS, STATUS_OPTIONS } from '../task-options';
 import { hasFilters, SEARCH_MAX_LENGTH } from '../task-query';
 
-// Поиск срабатывает через 300 мс после последнего ввода (spec 9.4).
 export const SEARCH_DELAY_MS = 300;
 
-// Значение пункта «All». Не null: MatSelect считает пункт с null сбросом и
-// показывает пустое поле вместо «All».
 const ALL = 'all';
 
-// Панель поиска и фильтров (spec 9.4). Сама адрес не трогает: получает
-// текущие фильтры и сообщает новые, страница пишет их в query-параметры.
 @Component({
   imports: [
     MatButton,
@@ -64,9 +59,6 @@ export class TaskFilters {
 
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-  // Текст в поле поиска. Следует за адресом (например, после Reset filters
-  // или «Назад»), но не затирает набранное: «buy » с пробелом остаётся в
-  // поле, когда в адрес ушло «buy».
   readonly searchText = linkedSignal<string, string>({
     source: () => this.query().search ?? '',
     computation: (search, previous) =>
@@ -83,7 +75,6 @@ export class TaskFilters {
     this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
   }
 
-  // Каждый ввод откладывает отправку ещё на 300 мс.
   onSearchInput(value: string): void {
     this.searchText.set(value);
     clearTimeout(this.searchTimer);
@@ -102,15 +93,12 @@ export class TaskFilters {
     this.emit({ due: value === ALL ? undefined : value });
   }
 
-  // Сбрасывает и фильтры, и поиск (spec 9.4).
   reset(): void {
     clearTimeout(this.searchTimer);
     this.searchText.set('');
     this.queryChange.emit({});
   }
 
-  // Новый набор фильтров. Набранный, но ещё не отправленный поиск уходит
-  // вместе с ним: выбор фильтра не теряет текст из поля.
   private emit(changes: TaskQuery): void {
     clearTimeout(this.searchTimer);
     const search = this.searchText().trim();

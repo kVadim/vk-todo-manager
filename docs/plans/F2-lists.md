@@ -1,42 +1,42 @@
-# F2 — списки
+# F2 — lists
 
-План фичи F2 из spec 13. Разделы spec: 5 (модель `List`), 7.1–7.3 (правила API, ошибки, эндпоинты списков), 9.1 (маршруты `/` и `/lists/:listId`), 9.2 (боковая панель), 9.3 (диалог подтверждения удаления), 9.6 (состояния «нет списков» и загрузка), 10.1 (тесты создания и доступа к чужим данным). Требования: 2.2 (списки), 3 (левая панель, пустые состояния, загрузка), 4 (авторизация каждой операции, проверка ввода), 6 (тесты), 7 (README: удаление списка). Архитектура: [00-architecture.md](00-architecture.md), 2.1–2.3, 3.1–3.2.
+Plan of feature F2 from spec 13. Spec sections: 5 (the `List` model), 7.1–7.3 (API rules, errors, list endpoints), 9.1 (routes `/` and `/lists/:listId`), 9.2 (sidebar), 9.3 (delete confirmation dialog), 9.6 ("no lists" and loading states), 10.1 (tests of creation and access to another user's data). Requirements: 2.2 (lists), 3 (left panel, empty states, loading), 4 (authorization of every operation, input validation), 6 (tests), 7 (README: deleting a list). Architecture: [00-architecture.md](00-architecture.md), 2.1–2.3, 3.1–3.2.
 
 ---
 
-## 1. Объём
+## 1. Scope
 
-**Входит**
+**In scope**
 
-- Модель `List` и миграция.
-- `GET`, `POST`, `PATCH`, `DELETE` для `/api/lists` с фильтром по владельцу; чужой или несуществующий список — 404.
-- Фронтенд:
+- The `List` model and a migration.
+- `GET`, `POST`, `PATCH`, `DELETE` for `/api/lists` filtered by owner; another user's or a missing list gives 404.
+- Frontend:
   - `ListsStore`;
-  - боковая панель со списками, кнопкой «New list» и меню Rename и Delete у каждого списка;
-  - диалог создания и переименования;
-  - подтверждение удаления;
-  - главная страница: переход на первый список или пустое состояние;
-  - страница списка `/lists/:listId` — пока только название и пустое состояние, задачи добавит F3.
-- Тесты, README.
+  - a sidebar with the lists, a "New list" button and a Rename and Delete menu for each list;
+  - a dialog for creating and renaming;
+  - delete confirmation;
+  - home page: go to the first list or show the empty state;
+  - list page `/lists/:listId`: only the name and the empty state for now, F3 adds the tasks.
+- Tests, README.
 
-**Не входит**
+**Out of scope**
 
-| Что | Когда | Почему |
+| What | When | Why |
 |---|---|---|
-| Счётчики `taskCount` и `openTaskCount` в ответах | F3 | Таблицы `Task` ещё нет. План реализации относит счётчики к F3 |
-| Каскадное удаление задач вместе со списком | F3 | Связь `Task.listId` с `onDelete: Cascade` появится в миграции `Task`. В F2 каскад есть только от `User` к `List` |
-| Число задач в подтверждении удаления | F3 | В F2 текст `Delete "Work"?` |
-| Кнопка «Create sample data» в пустом состоянии | F3 | Эндпоинт `POST /api/sample-data` — F3 |
-| Пункт «All tasks» в боковой панели | F4 | |
-| `MatSidenav` в режиме `over` на узком экране | F6 | |
+| `taskCount` and `openTaskCount` counters in responses | F3 | There is no `Task` table yet. The implementation plan puts the counters in F3 |
+| Deleting the tasks together with the list (cascade) | F3 | The `Task.listId` relation with `onDelete: Cascade` appears in the `Task` migration. In F2 the only cascade is from `User` to `List` |
+| The task count in the delete confirmation | F3 | In F2 the text is `Delete "Work"?` |
+| A "Create sample data" button in the empty state | F3 | The `POST /api/sample-data` endpoint is F3 |
+| The "All tasks" item in the sidebar | F4 | |
+| `MatSidenav` in `over` mode on a narrow screen | F6 | |
 
-В F2 список в ответах API — `{ id, name }`. В F3 к нему добавятся `taskCount` и `openTaskCount`, как в spec 7.3.
+In F2 a list in API responses is `{ id, name }`. F3 adds `taskCount` and `openTaskCount`, as in spec 7.3.
 
 ---
 
-## 2. База данных
+## 2. Database
 
-Модель (spec 5) и миграция `npx prisma migrate dev --name add_list`:
+The model (spec 5) and the migration `npx prisma migrate dev --name add_list`:
 
 ```prisma
 model List {
@@ -51,84 +51,84 @@ model List {
 }
 ```
 
-В `User` добавляется обратная связь `lists List[]`. Миграция только добавляет таблицу, существующие данные не меняются.
+`User` gets the back relation `lists List[]`. The migration only adds a table; existing data does not change.
 
 ---
 
-## 3. Бэкенд
+## 3. Backend
 
-### 3.1. Файлы
+### 3.1. Files
 
 ```
 src/lists/
-  lists.module.ts       экспортирует ListsService (findOwned нужен TasksModule в F3)
+  lists.module.ts       exports ListsService (TasksModule needs findOwned in F3)
   lists.controller.ts   /api/lists, @ApiTags('lists'), @ApiCookieAuth
   lists.service.ts      findAll, create, rename, remove, findOwned
-  dto/list-name.dto.ts  тело POST и PATCH: { name }
-  dto/list.dto.ts       ответ для Swagger и маппинг List → TaskList
+  dto/list-name.dto.ts  POST and PATCH body: { name }
+  dto/list.dto.ts       response for Swagger and the List → TaskList mapping
 src/common/
-  parse-id.pipe.ts      id из пути: целое 1…2147483647, иначе 400
-  not-found.ts          orNotFound(): ошибка Prisma P2025 → 404 (нужна и задачам в F3)
+  parse-id.pipe.ts      path id: integer 1…2147483647, otherwise 400
+  not-found.ts          orNotFound(): Prisma error P2025 → 404 (tasks need it too in F3)
 ```
 
-### 3.2. Эндпоинты
+### 3.2. Endpoints
 
-Все закрыты глобальным guard'ом: без сессии — 401. Изменяющие запросы проходят проверку `Origin` (spec 7.1).
+All are protected by the global guard: 401 without a session. State-changing requests go through the `Origin` check (spec 7.1).
 
-| Метод | Путь | Тело | Ответ |
+| Method | Path | Body | Response |
 |---|---|---|---|
-| GET | `/api/lists` | — | 200: `[{ id, name }]` пользователя в порядке создания (по `id`) |
-| POST | `/api/lists` | `{ name }` | 201: созданный список |
-| PATCH | `/api/lists/:id` | `{ name }` | 200: изменённый список |
+| GET | `/api/lists` | — | 200: the user's `[{ id, name }]` in creation order (by `id`) |
+| POST | `/api/lists` | `{ name }` | 201: the created list |
+| PATCH | `/api/lists/:id` | `{ name }` | 200: the changed list |
 | DELETE | `/api/lists/:id` | — | 204 |
 
-### 3.3. Правила
+### 3.3. Rules
 
-- **Владелец.** Каждый метод `ListsService` получает `userId` первым аргументом из `@CurrentUser()` и кладёт его в `where` каждого запроса Prisma.
-  - `rename` и `remove` используют `update` и `delete` с `where: { id, userId }`: Prisma 7 допускает в уникальном `where` дополнительные поля.
-  - Если записи нет (ошибка Prisma P2025), бросается `NotFoundException`. Чужой и несуществующий список неотличимы: оба дают 404.
-- **`findOwned(userId, listId)`** возвращает список или бросает 404. Его вызывают задачи в F3, архитектура 2.3.
+- **Owner.** Every `ListsService` method takes `userId` from `@CurrentUser()` as its first argument and puts it into the `where` of every Prisma query.
+  - `rename` and `remove` use `update` and `delete` with `where: { id, userId }`: Prisma 7 allows extra fields in a unique `where`.
+  - If there is no record (Prisma error P2025), a `NotFoundException` is thrown. Another user's list and a missing list are indistinguishable: both give 404.
+- **`findOwned(userId, listId)`** returns the list or throws 404. Tasks call it in F3, architecture 2.3.
 - **`name`:**
-  - обрезка пробелов через `@Transform`;
-  - затем `@IsString()`, `@IsNotEmpty()`, `@MaxLength(100)` (spec 5: 1–100 символов после обрезки);
-  - лишние поля дают 400, это делает глобальный `ValidationPipe`;
-  - одинаковые названия разрешены, в spec запрета нет.
-- **`id` в пути.** `ParseIdPipe` принимает целое от 1 до 2147483647, иначе 400 `VALIDATION_ERROR` с `details: [{ field: 'id', … }]`. Без него `abc` дал бы 400 без `details`, а слишком большое число — ошибку Prisma, то есть 500. Pipe пригодится и задачам в F3.
+  - whitespace trimmed with `@Transform`;
+  - then `@IsString()`, `@IsNotEmpty()`, `@MaxLength(100)` (spec 5: 1–100 characters after trimming);
+  - extra fields give 400, handled by the global `ValidationPipe`;
+  - duplicate names are allowed; the spec does not forbid them.
+- **Path `id`.** `ParseIdPipe` accepts an integer from 1 to 2147483647, otherwise 400 `VALIDATION_ERROR` with `details: [{ field: 'id', … }]`. Without it `abc` would give a 400 without `details`, and a number that is too large a Prisma error, that is 500. Tasks will use the pipe too in F3.
 
 ### 3.4. `shared/`
 
-- `TaskList` — список в ответах API: `{ id, name }`. В F3 к нему добавятся `taskCount` и `openTaskCount`.
-- `ListNameRequest` — тело POST и PATCH: `{ name }`.
+- `TaskList`: a list in API responses, `{ id, name }`. F3 adds `taskCount` and `openTaskCount`.
+- `ListNameRequest`: POST and PATCH body, `{ name }`.
 
 ---
 
-## 4. Фронтенд
+## 4. Frontend
 
-### 4.1. Файлы
+### 4.1. Files
 
 ```
-core/lists.store.ts                  ListsStore — единственный источник списков
-layout/lists-sidebar/                ListsSidebar — списки, New list, меню Rename / Delete
-layout/list-dialog/                  ListDialog — создание и переименование (MatDialog)
-shared/ui/confirm-dialog/            ConfirmDialog — подтверждение (MatDialog)
-shared/ui/empty-state/               EmptyState — иконка, заголовок, текст, кнопки через ng-content
-features/lists/home-page/            HomePage — маршрут `/`
-features/tasks/task-list-page/       TaskListPage — маршрут `/lists/:listId`, в F2 только название
+core/lists.store.ts                  ListsStore — the only source of lists
+layout/lists-sidebar/                ListsSidebar — lists, New list, Rename / Delete menu
+layout/list-dialog/                  ListDialog — create and rename (MatDialog)
+shared/ui/confirm-dialog/            ConfirmDialog — confirmation (MatDialog)
+shared/ui/empty-state/               EmptyState — icon, title, text, buttons through ng-content
+features/lists/home-page/            HomePage — route `/`
+features/tasks/task-list-page/       TaskListPage — route `/lists/:listId`, only the name in F2
 ```
 
-### 4.2. `ListsStore` (`providedIn: 'root'`, сигналы)
+### 4.2. `ListsStore` (`providedIn: 'root'`, signals)
 
-- **Состояние:** `lists`, `loading`, `loaded` (первая загрузка завершена, нужно `HomePage`, чтобы отличать «ещё не загружено» от «списков нет») и `error`.
-- **Методы:**
+- **State:** `lists`, `loading`, `loaded` (the first load has finished; `HomePage` needs it to tell "not loaded yet" from "no lists") and `error`.
+- **Methods:**
   - `load()`;
-  - `create(name)` — добавляет список в конец;
-  - `rename(id, name)` — заменяет список;
-  - `remove(id)` — убирает список.
+  - `create(name)` appends the list;
+  - `rename(id, name)` replaces the list;
+  - `remove(id)` removes the list.
 
-  Состояние меняется только после ответа сервера, без перезагрузки всех списков. В F3 после изменений задач store будет перезагружаться ради счётчиков.
-- **`reset()`** очищает состояние. Store живёт всё время работы приложения, а `Shell` загружает списки при создании и вызывает `reset()` при уничтожении. Так после выхода и входа под другим пользователем старые списки не мелькают.
+  The state changes only after the server responds, without reloading all lists. In F3 the store will be reloaded after task changes for the counters.
+- **`reset()`** clears the state. The store lives for the whole app lifetime, while `Shell` loads the lists when created and calls `reset()` when destroyed. This way, after signing out and in as another user, the old lists do not flash.
 
-### 4.3. Маршруты (spec 9.1)
+### 4.3. Routes (spec 9.1)
 
 ```
 { path: '', component: Shell, canActivate: [authGuard], children: [
@@ -137,123 +137,123 @@ features/tasks/task-list-page/       TaskListPage — маршрут `/lists/:li
 ] }
 ```
 
-`/login` и `**` без изменений. Все экраны грузятся лениво (`loadComponent`): иначе с F2 начальный бандл превышает бюджет сборки (500 кБ).
+`/login` and `**` are unchanged. All screens are loaded lazily (`loadComponent`): otherwise from F2 on the initial bundle goes over the build budget (500 kB).
 
-### 4.4. Экраны
+### 4.4. Screens
 
-- **`ListsSidebar`** — внутри `nav` боковой панели `Shell`:
-  - `MatProgressBar` вверху, пока идёт загрузка (spec 9.6);
-  - списки — свой `ul` со ссылками `routerLink` на `/lists/:id`, текущий выделен (`routerLinkActive`, `aria-current`). Не `mat-nav-list`: кнопка меню внутри ссылки недопустима в HTML;
-  - у каждого списка кнопка-иконка `more_vert` с `aria-label="Actions for <name>"`; она открывает `MatMenu` с Rename и Delete;
-  - кнопка «New list»;
-  - при ошибке загрузки — текст «Lists could not be loaded» и кнопка «Retry». Toast с текстом ошибки показывает interceptor. Вместе это и есть «Toast и кнопка Retry» из spec 9.6.
-- **`ListDialog`** (MatDialog, один для New list и Rename):
-  - поле Name — `MatFormField`, обязательное, до 100 символов после обрезки;
-  - ошибки под полем видны после ухода с поля или попытки сохранить;
-  - пока идёт сохранение, Save недоступна;
-  - Enter сохраняет;
-  - после создания приложение переходит на новый список.
-  - Двойной показ ошибки 400 (toast и поле) решается в F3. В F2 клиентская проверка совпадает с серверной, так что 400 из этого диалога на практике не придёт.
-- **`ConfirmDialog`** — заголовок, текст, кнопки Cancel и Delete; возвращает `true` или `false`. Для списка в F2 текст `Delete "Work"?`, в F3 к нему добавится число задач.
-  - После удаления текущего списка приложение переходит на `/`. Это делает сама `TaskListPage`: список пропал из store после того, как был показан, — переход без сообщения.
+- **`ListsSidebar`**, inside the `nav` of the `Shell` sidebar:
+  - a `MatProgressBar` at the top while loading (spec 9.6);
+  - the lists are a custom `ul` of `routerLink` links to `/lists/:id`, the current one highlighted (`routerLinkActive`, `aria-current`). Not `mat-nav-list`: a menu button inside a link is invalid HTML;
+  - each list has an icon button `more_vert` with `aria-label="Actions for <name>"`; it opens a `MatMenu` with Rename and Delete;
+  - a "New list" button;
+  - on a load error, the text "Lists could not be loaded" and a "Retry" button. The interceptor shows a toast with the error text. Together this is the "Toast and Retry button" of spec 9.6.
+- **`ListDialog`** (MatDialog, one for New list and Rename):
+  - a Name field, a `MatFormField`, required, up to 100 characters after trimming;
+  - errors under the field appear after leaving the field or trying to save;
+  - Save is disabled while saving;
+  - Enter saves;
+  - after creating, the app goes to the new list.
+  - Showing a 400 error twice (toast and field) is solved in F3. In F2 the client check matches the server check, so a 400 from this dialog will not happen in practice.
+- **`ConfirmDialog`**: a title, a text, Cancel and Delete buttons; returns `true` or `false`. For a list in F2 the text is `Delete "Work"?`; F3 adds the task count.
+  - After the current list is deleted, the app goes to `/`. `TaskListPage` does this itself: the list disappeared from the store after it had been shown, so it navigates without a message.
 - **`HomePage`** (`/`):
-  - когда списки загружены и не пусты, переходит на первый с `replaceUrl`;
-  - если списков нет — `EmptyState` «No lists yet» с кнопкой «Create list», которая открывает `ListDialog`. Кнопка «Create sample data» появится в F3.
-- **`TaskListPage`** (`/lists/:listId`, в F2 заготовка):
-  - заголовок `h1` с названием списка из `ListsStore`;
-  - `EmptyState` «No tasks yet», кнопка «New task» — в F3;
-  - если списка с таким id нет после загрузки, toast «List not found» и переход на `/` (spec 9.1);
-  - удаление текущего списка через боковую панель такой toast не вызывает: проверка срабатывает только при смене `listId`.
+  - when the lists are loaded and not empty, goes to the first one with `replaceUrl`;
+  - with no lists, an `EmptyState` "No lists yet" with a "Create list" button that opens `ListDialog`. The "Create sample data" button appears in F3.
+- **`TaskListPage`** (`/lists/:listId`, a stub in F2):
+  - an `h1` heading with the list name from `ListsStore`;
+  - an `EmptyState` "No tasks yet"; the "New task" button comes in F3;
+  - if there is no list with this id after loading, a "List not found" toast and a redirect to `/` (spec 9.1);
+  - deleting the current list from the sidebar does not cause this toast: the check runs only when `listId` changes.
 
-### 4.5. Внешний вид
+### 4.5. Look
 
-Токены `--mat-sys-*`, отступы в `rem`, BEM. У пунктов списка, кнопок и ссылок видны hover и `:focus-visible`. Полная проверка адаптивности — F6.
+`--mat-sys-*` tokens, spacing in `rem`, BEM. List items, buttons and links have visible hover and `:focus-visible`. The full responsiveness check is F6.
 
 ---
 
 ## 5. WebSocket
 
-Без изменений.
+No changes.
 
 ---
 
-## 6. Тесты
+## 6. Tests
 
-**Бэкенд** (агент `test-writer`; `createTestApp()` и `createSession()` из F1), файл `test/lists.e2e-spec.ts`:
+**Backend** (the `test-writer` agent; `createTestApp()` and `createSession()` from F1), file `test/lists.e2e-spec.ts`:
 
-- **Создание.** Обязательный тест spec 10.1, часть про список: `POST /api/lists` даёт 201 и `{ id, name }` с обрезанными пробелами, `GET /api/lists` его возвращает; порядок — порядок создания.
-- **Переименование и удаление:**
-  - `PATCH` даёт 200, и новое имя видно в `GET`;
-  - `DELETE` даёт 204, списка больше нет в `GET`, повторный `DELETE` даёт 404.
-- **Валидация, 400 `VALIDATION_ERROR` с `details`:** пустое имя, имя из одних пробелов, длиннее 100 символов, без `name`, лишнее поле, `id` = `abc`, `0` и `99999999999`.
-- **Без сессии** все четыре эндпоинта отвечают 401.
-- **Чужие данные** (spec 10.1), пользователи A и B:
-  - B получает 404 на `PATCH` и `DELETE` списка A;
-  - в `GET` у B нет списков A;
-  - после попыток B список A не изменился.
-- **Каскад от пользователя:** после удаления пользователя через Prisma его списков нет.
+- **Creation.** The list part of the required test of spec 10.1: `POST /api/lists` gives 201 and `{ id, name }` with trimmed whitespace, and `GET /api/lists` returns it; the order is the creation order.
+- **Rename and delete:**
+  - `PATCH` gives 200, and the new name is visible in `GET`;
+  - `DELETE` gives 204, the list is gone from `GET`, a second `DELETE` gives 404.
+- **Validation, 400 `VALIDATION_ERROR` with `details`:** an empty name, a name of spaces only, longer than 100 characters, no `name`, an extra field, `id` = `abc`, `0` and `99999999999`.
+- **Without a session** all four endpoints answer 401.
+- **Another user's data** (spec 10.1), users A and B:
+  - B gets 404 on `PATCH` and `DELETE` of A's list;
+  - B's `GET` has none of A's lists;
+  - after B's attempts A's list has not changed.
+- **Cascade from the user:** after the user is deleted through Prisma, their lists are gone.
 
-**Фронтенд** (агент `frontend-test-writer`):
+**Frontend** (the `frontend-test-writer` agent):
 
-- `ListsStore`: загрузка, ошибка загрузки (`error` и `loaded`), `create`, `rename`, `remove` и `reset`;
-- `ListDialog`: обязательное поле, предел 100 символов, обрезка пробелов, Save недоступна во время сохранения;
-- `HomePage`: переход на первый список; пустое состояние, когда списков нет;
-- `ListsSidebar`: Delete спрашивает подтверждение и удаляет только после «Delete»;
-- `TaskListPage`: неизвестный `listId` даёт toast и переход на `/`; удаление показанного списка — переход на `/` без toast.
+- `ListsStore`: loading, a load error (`error` and `loaded`), `create`, `rename`, `remove` and `reset`;
+- `ListDialog`: required field, the 100-character limit, whitespace trimming, Save disabled while saving;
+- `HomePage`: going to the first list; the empty state when there are no lists;
+- `ListsSidebar`: Delete asks for confirmation and deletes only after "Delete";
+- `TaskListPage`: an unknown `listId` gives a toast and a redirect to `/`; deleting the shown list redirects to `/` without a toast.
 
 ---
 
 ## 7. README
 
-- Раздел «Deleting a list»: удаление списка удаляет его задачи (каскадно, spec 4, решение 4), перед удалением приложение спрашивает подтверждение. С F3 в подтверждении будет число задач.
-- API: таблица эндпоинтов списков, правило про `id` в пути.
-- Tests: что покрыто в F2.
+- A "Deleting a list" section: deleting a list deletes its tasks (cascade, spec 4, decision 4), and the app asks for confirmation first. From F3 on the confirmation shows the task count.
+- API: a table of the list endpoints, the rule for the path `id`.
+- Tests: what F2 covers.
 
 ---
 
-## 8. Изменения в spec и архитектуре
+## 8. Changes to the spec and the architecture
 
-Решения spec не меняются, добавляются уточнения:
+The spec decisions do not change; clarifications are added:
 
-- **spec 7.1:** `id` в пути — целое от 1 до 2147483647, иначе 400 `VALIDATION_ERROR` с `details`.
-- **spec 7.3:** пометка, что `taskCount` и `openTaskCount` появляются в F3 вместе с моделью `Task`; до этого список — `{ id, name }`.
-- **Архитектура 3.1:**
-  - `TaskListPage` создаётся в F2 как заготовка;
-  - `ListsStore` загружает и сбрасывает `Shell`;
-  - `ConfirmDialog` и `EmptyState` — в `shared/ui/`.
+- **spec 7.1:** the path `id` is an integer from 1 to 2147483647, otherwise 400 `VALIDATION_ERROR` with `details`.
+- **spec 7.3:** a note that `taskCount` and `openTaskCount` appear in F3 together with the `Task` model; until then a list is `{ id, name }`.
+- **Architecture 3.1:**
+  - `TaskListPage` is created in F2 as a stub;
+  - `Shell` loads and resets `ListsStore`;
+  - `ConfirmDialog` and `EmptyState` live in `shared/ui/`.
 
 ---
 
-## 9. Шаги плана реализации
+## 9. Implementation plan steps
 
-| Шаг в разделе 7, F2 | Что входит |
+| Step in section 7, F2 | What it covers |
 |---|---|
-| План утверждён | Этот файл |
-| Бэкенд | Разделы 2 и 3, уточнения spec 7.1 и 7.3. Проверка запуском: создать, переименовать и удалить список через `curl` с тестовым входом |
-| Фронтенд | Раздел 4, архитектура 3.1 |
-| Тесты | Тесты бэкенда из раздела 6 (`test-writer`) |
-| **Тесты фронтенда (добавлено)** | Тесты фронтенда из раздела 6 (`frontend-test-writer`) |
-| **`security-reviewer` (добавлено)** | Скилл требует ревью при новых эндпоинтах: владелец в каждом запросе, 404, проверка ввода |
-| **Вручную (добавлено)** | Создать, переименовать и удалить список в браузере; пустое состояние; обновление страницы на `/lists/:id`; адрес чужого или несуществующего списка |
-| README | Раздел 7 |
-| Коммит | До него — `requirements-auditor` по spec 5, 7.3, 9.1, 9.2, 10.1 |
-| `/fewer-permission-prompts` | Без изменений: после коммита |
+| Plan approved | This file |
+| Backend | Sections 2 and 3, spec 7.1 and 7.3 clarifications. Checked by running: create, rename and delete a list with `curl` and test login |
+| Frontend | Section 4, architecture 3.1 |
+| Tests | Backend tests from section 6 (`test-writer`) |
+| **Frontend tests (added)** | Frontend tests from section 6 (`frontend-test-writer`) |
+| **`security-reviewer` (added)** | The skill requires a review for new endpoints: owner in every query, 404, input validation |
+| **Manually (added)** | Create, rename and delete a list in the browser; the empty state; reloading the page on `/lists/:id`; the address of another user's or a missing list |
+| README | Section 7 |
+| Commit | Before it, `requirements-auditor` on spec 5, 7.3, 9.1, 9.2, 10.1 |
+| `/fewer-permission-prompts` | Unchanged: after the commit |
 
-После утверждения плана три шага с пометкой «(добавлено)» вносятся в `docs/implementation-plan.md`.
+Once the plan is approved, the three steps marked "(added)" go into `docs/implementation-plan.md`.
 
 ---
 
-## 10. Исправления после `security-reviewer` (2026-12-11)
+## 10. Fixes after `security-reviewer` (2026-12-11)
 
-Критических, высоких и средних замечаний нет. Исправлены низкие:
+No critical, high or medium findings. The low ones were fixed:
 
-| Замечание | Исправление |
+| Finding | Fix |
 |---|---|
-| L1: `ParseIdPipe` получал уже число — глобальный `ValidationPipe` с `transform: true` делал `+value`, поэтому `1e3`, `0x10`, `+1`, ` 1` проходили | `ApiValidationPipe` в `common/validation.ts` не приводит параметры пути к числу. `ParseIdPipe` проверяет строку: только десятичные цифры без знака и ведущих нулей. Уточнение spec 7.1, тесты на эти записи |
-| L2: `create`, `rename`, `remove` в `ListsStore` не сверяли номер поколения | Все изменения проходят через `updateLists()` с проверкой поколения, тест «поздний ответ create после reset» |
-| L3: после 401 открытый диалог оставался поверх `/login` | `Shell` при уничтожении вызывает `MatDialog.closeAll()`, тест `shell.spec.ts` |
-| L4 (для F3): параметр маршрута нельзя подставлять в URL API | Записано в архитектуру 3.2: URL строится только из числового `id` |
-| L5: пробелы в тестах | e2e: `userId` и `id` в теле → 400; чужой `Origin` на `POST`/`PATCH`/`DELETE` → 403; форматы `id`. Фронтенд: `Shell` сбрасывает store и закрывает диалоги |
-| I1: `userId: undefined` в `where` Prisma молча выпадает | `@CurrentUser()` бросает 401, если пользователя в запросе нет |
+| L1: `ParseIdPipe` already received a number: the global `ValidationPipe` with `transform: true` did `+value`, so `1e3`, `0x10`, `+1`, ` 1` passed | `ApiValidationPipe` in `common/validation.ts` does not convert path parameters to numbers. `ParseIdPipe` checks the string: decimal digits only, no sign, no leading zeros. Spec 7.1 clarified, tests for these forms |
+| L2: `create`, `rename`, `remove` in `ListsStore` did not check the generation number | All changes go through `updateLists()` with a generation check; test "late create response after reset" |
+| L3: after a 401 an open dialog stayed on top of `/login` | `Shell` calls `MatDialog.closeAll()` when destroyed; test in `shell.spec.ts` |
+| L4 (for F3): a route parameter must not be put into an API URL | Recorded in architecture 3.2: the URL is built only from the numeric `id` |
+| L5: gaps in tests | e2e: `userId` and `id` in the body → 400; a foreign `Origin` on `POST`/`PATCH`/`DELETE` → 403; `id` formats. Frontend: `Shell` resets the store and closes dialogs |
+| I1: `userId: undefined` in a Prisma `where` silently drops out | `@CurrentUser()` throws 401 if the request has no user |
 
-Не исправлялось: L6 — невидимые символы в названии и отсутствие лимита на число списков. Пользователь видит только свои названия, приложение локальное, а лимит потребовал бы нового правила в spec 7.3. I2 (сквозной автоинкремент id) следует из spec 5.
+Not fixed: L6, invisible characters in the name and no limit on the number of lists. A user sees only their own names, the app is local, and a limit would need a new rule in spec 7.3. I2 (ids auto-incremented across users) follows from spec 5.

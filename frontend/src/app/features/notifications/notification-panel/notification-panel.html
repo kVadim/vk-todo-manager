@@ -1,5 +1,3 @@
-<!-- Фокус переходит в панель при открытии и не уходит из неё, пока она
-     открыта; Escape и клик мимо закрывают её (NotificationBell). -->
 <section
   class="notification-panel"
   role="dialog"
@@ -17,7 +15,6 @@
   </header>
 
   @if (notifications().length === 0) {
-    <!-- Пустое состояние панели (spec 9.6). -->
     <p class="notification-panel__empty">
       <mat-icon class="notification-panel__empty-icon">
         notifications_none
@@ -44,8 +41,6 @@
                   {{ item.listName }} · {{ dueLabel(item) }}
                 </span>
               </div>
-              <!-- Кнопок «Mark as read» несколько: aria-describedby
-                   связывает каждую с названием своей задачи. -->
               <button
                 matButton
                 [attr.aria-describedby]="'notification-' + item.id"

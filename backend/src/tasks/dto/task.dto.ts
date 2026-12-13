@@ -3,7 +3,6 @@ import type { Task, TaskPriority, TaskStatus } from '@vk-todo/shared';
 import type { Task as TaskRow } from '../../generated/prisma/client.js';
 import { TASK_PRIORITIES, TASK_STATUSES } from '../task-values.js';
 
-// Задача в ответах API (spec 7.3) — класс нужен для схемы в Swagger.
 export class TaskDto implements Task {
   @ApiProperty({ example: 42 })
   id: number;
@@ -38,8 +37,6 @@ export class TaskDto implements Task {
   updatedAt: string;
 }
 
-// Поля из spec 7.3, без userId и searchText. Статус и приоритет в базе —
-// строки, но пишутся только из TASK_STATUSES и TASK_PRIORITIES (DTO).
 export function toTask(task: TaskRow): Task {
   return {
     id: task.id,

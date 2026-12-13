@@ -22,8 +22,6 @@ const CONFLICT = {
   message: 'Sample data can only be added when you have no lists',
 };
 
-// Тестовые данные (F3, spec 7.3): два списка с задачами, сроки считаются от
-// «сегодня» из Clock, которое здесь зафиксировано.
 describe('Sample data (e2e)', () => {
   let app: INestApplication;
 
@@ -81,8 +79,6 @@ describe('Sample data (e2e)', () => {
       expect(await getLists(cookie)).toEqual(response.body);
     });
 
-    // Относительно TODAY: 2 просроченные (не DONE), 1 на сегодня, 2 в
-    // ближайшие три дня, 2 на неделе, остальные позже или без срока.
     it('spreads due dates relative to the fixed today', async () => {
       const { cookie } = await createSession(app);
       const created = await api()
@@ -115,15 +111,12 @@ describe('Sample data (e2e)', () => {
             (t.dueDate as string) >= addDays(TODAY, from) &&
             (t.dueDate as string) <= addDays(TODAY, to),
         );
-      // +1 и +3; +5 и +6.
       expect(inRange(1, 3)).toHaveLength(2);
       expect(inRange(4, 6)).toHaveLength(2);
-      // +14 (дважды) и задача без срока.
       expect(
         all.filter((t) => t.dueDate === null || t.dueDate > addDays(TODAY, 6)),
       ).toHaveLength(3);
 
-      // Единственная DONE-задача — с датой +14 в Work.
       const done = all.filter((t) => t.status === 'DONE');
       expect(done).toHaveLength(1);
       expect(done[0].dueDate).toBe(addDays(TODAY, 14));
@@ -144,7 +137,6 @@ describe('Sample data (e2e)', () => {
       expect(yesterday?.status).toBe('TODO');
     });
 
-    // L4: userId каждой задачи — тот же пользователь, что и у списков.
     it('makes the user the owner of every sample task', async () => {
       const { user, cookie } = await createSession(app);
       const created = await api()
@@ -191,8 +183,6 @@ describe('Sample data (e2e)', () => {
       expect(await getLists(cookie)).toEqual([own.body]);
     });
 
-    // Без защиты оба запроса видели бы «списков нет» и создали данные
-    // дважды. Первый запрос держим после проверки, перед созданием списков.
     it('creates the data once for two simultaneous requests', async () => {
       const { cookie } = await createSession(app);
       const lists = app.get(ListsService);
@@ -251,7 +241,6 @@ describe('Sample data (e2e)', () => {
       expect(response.body).toEqual(UNAUTHORIZED);
     });
 
-    // Проверка Origin (spec 7.1): 403 даже с действующей cookie.
     it('returns 403 for a request from another origin', async () => {
       const { cookie } = await createSession(app);
 

@@ -12,8 +12,6 @@ const TASK: Task = {
   dueDate: '2026-12-10',
 } as Task;
 
-// Строка задачи (spec 9.3): просрочка считается от «сегодня» и статуса,
-// подписи срока и приоритета.
 describe('TaskItem', () => {
   function setup(changes: Partial<Task> = {}): TaskItem {
     return render(changes).componentInstance;
@@ -69,7 +67,6 @@ describe('TaskItem', () => {
     expect(setup({ dueDate: null }).dueLabel()).toBeNull();
   });
 
-  // Название списка есть только в шаблоне, поэтому здесь он настоящий.
   it('shows the list name with a hidden label when it is set', () => {
     const fixture = render({}, 'Work', true);
     TestBed.tick();

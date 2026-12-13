@@ -1,10 +1,8 @@
 import type { NotificationItem, NotificationType } from '@vk-todo/shared';
 import { addDays } from '../clock/dates.js';
 
-// «Скоро» — сегодня и следующие три дня, D + 3 включительно (spec 8.2).
 export const DUE_SOON_DAYS = 3;
 
-// Поля задачи, которые нужны правилам: из запроса с названием списка.
 export interface NotificationTask {
   id: number;
   title: string;
@@ -14,8 +12,6 @@ export interface NotificationTask {
   listName: string;
 }
 
-// Id уведомления (spec 8.2). Срок входит в id: перенос задачи даёт новое
-// уведомление, и прочтение старого его не скрывает.
 export function notificationId(
   type: NotificationType,
   taskId: number,
@@ -24,10 +20,6 @@ export function notificationId(
   return `${type}:${taskId}:${dueDate}`;
 }
 
-// Набор уведомлений по правилам spec 8.2. today — D по Clock; types —
-// включённые типы; acked — id прочитанных. Задачи DONE и без срока не
-// попадают. Порядок — по сроку, затем по id задачи. Чистая функция:
-// правила проверяются unit-тестом без базы.
 export function toNotifications(
   tasks: readonly NotificationTask[],
   today: string,

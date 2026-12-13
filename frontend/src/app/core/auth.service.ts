@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import {
   computed,
+  DestroyRef,
   inject,
   Injectable,
   signal,
@@ -11,23 +12,32 @@ import type { AuthUser } from '@vk-todo/shared';
 import { firstValueFrom } from 'rxjs';
 import { skipErrorHandling } from './http-context';
 
-// Текущий пользователь (spec 6). Сессия — HttpOnly-cookie, JavaScript её
-// не видит, поэтому о входе фронтенд узнаёт только из GET /api/auth/me.
+export const AUTH_CHANNEL_NAME = 'vk-todo-auth';
+export const LOGOUT_MESSAGE = 'logout';
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
 
   private readonly currentUser = signal<AuthUser | null>(null);
+  private readonly channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
 
   readonly user: Signal<AuthUser | null> = this.currentUser.asReadonly();
   readonly isAuthenticated: Signal<boolean> = computed(
     () => this.user() !== null,
   );
 
-  // Вызывается из provideAppInitializer до первой навигации: так вход
-  // сохраняется после обновления страницы. 401 и любая другая ошибка —
-  // пользователь не вошёл, guard'ы отправят его на /login.
+  constructor() {
+    this.channel.onmessage = (event: MessageEvent) => {
+      if (event.data === LOGOUT_MESSAGE) {
+        this.clear();
+        void this.router.navigateByUrl('/login');
+      }
+    };
+    inject(DestroyRef).onDestroy(() => this.channel.close());
+  }
+
   async loadMe(): Promise<void> {
     try {
       const user = await firstValueFrom(
@@ -41,8 +51,6 @@ export class AuthService {
     }
   }
 
-  // Выход (spec 6): удалить cookie на сервере и перейти на /login.
-  // WebSocket закрывает Shell, когда уничтожается при переходе.
   async logout(): Promise<void> {
     try {
       await firstValueFrom(
@@ -51,15 +59,14 @@ export class AuthService {
         }),
       );
     } catch {
-      // Сессия уже недействительна или сервер недоступен — всё равно
-      // выходим на клиенте.
+      // Sign out locally even if the server call failed.
     }
 
     this.clear();
+    this.channel.postMessage(LOGOUT_MESSAGE);
     await this.router.navigateByUrl('/login');
   }
 
-  // Забыть пользователя без запроса к серверу: interceptor вызывает при 401.
   clear(): void {
     this.currentUser.set(null);
   }

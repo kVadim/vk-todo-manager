@@ -9,8 +9,6 @@ import { NotificationsSocket } from '../../../core/notifications-socket';
 import { NotificationPanel } from '../notification-panel/notification-panel';
 import { NotificationBell } from './notification-bell';
 
-// Настоящая панель тянет сокет и роутер: колокольчику нужно только её
-// присутствие в overlay.
 @Component({
   selector: 'app-notification-panel',
   template: '<p>Panel stub</p>',
@@ -31,7 +29,6 @@ function item(taskId: number): NotificationItem {
   };
 }
 
-// Колокольчик (spec 9.2, 9.5): счётчик и открытие панели в overlay.
 describe('NotificationBell', () => {
   const notifications = signal<NotificationItem[]>([]);
   let fixture: ComponentFixture<NotificationBell>;

@@ -15,8 +15,6 @@ import { Public } from '../public.decorator.js';
 import { SessionService } from '../session.service.js';
 import { TestLoginDto } from './test-login.dto.js';
 
-// Вход без Google и GitHub для проверок UI через Playwright (spec 6).
-// Обязательный тест SSO этот эндпоинт не использует (spec 10.1).
 @ApiTags('auth')
 @Controller('auth')
 export class TestLoginController {
@@ -25,8 +23,6 @@ export class TestLoginController {
     private readonly session: SessionService,
   ) {}
 
-  // Создаёт пользователя и ставит cookie так же, как настоящий callback.
-  // Ответ 200 с пользователем: сразу видно, кто вошёл.
   @Public()
   @Post('test-login')
   @HttpCode(HttpStatus.OK)

@@ -13,6 +13,8 @@ coverage/
 *.db-wal
 *.db-shm
 
+cookies.txt
+
 backend/src/generated/
 
 CLAUDE.local.md

@@ -1,5 +1,3 @@
-// Только для проверки типов shared/ (npm run typecheck). Сам пакет не
-// собирается: обе части подключают его через import type.
 {
   "compilerOptions": {
     "target": "ES2022",

@@ -32,9 +32,6 @@ function validationError(
   });
 }
 
-// Диалог New task и Edit task (spec 9.3, обязательный тест формы 10.3):
-// проверка полей, запрос из значений формы, только изменённые поля при
-// редактировании и ошибки сервера у полей.
 describe('TaskDialog', () => {
   const api = {
     create: vi.fn<TasksApi['create']>(),
@@ -122,7 +119,6 @@ describe('TaskDialog', () => {
       description: 'Before Friday',
       status: 'IN_PROGRESS',
       priority: 'HIGH',
-      // Конец суток: через toISOString() в поясе UTC- дата ушла бы вперёд.
       dueDate: new Date(2026, 11, 14, 23, 30),
     });
 
@@ -227,7 +223,6 @@ describe('TaskDialog', () => {
     expect(dialogRef.close).not.toHaveBeenCalled();
   });
 
-  // «All tasks» (spec 9.3): список не задан и выбирается в диалоге.
   it('requires a list when creating from All tasks', async () => {
     const dialog = setup({});
     dialog.form.controls.title.setValue('Pay rent');

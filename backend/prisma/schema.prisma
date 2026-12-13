@@ -1,8 +1,3 @@
-// Схема базы (spec 5). Адрес базы — в prisma7.config.ts.
-
-// Генератор Prisma 7: TypeScript-клиент в src/generated/prisma. Папка в
-// .gitignore, клиент создаёт `prisma generate` (он же запускается в
-// postinstall бэкенда).
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -12,20 +7,13 @@ datasource db {
   provider = "sqlite"
 }
 
-// Пользователь, вошедший через Google или GitHub (spec 5, 6).
 model User {
   id                Int      @id @default(autoincrement())
-  // "google" или "github"; проверяется в коде, не enum — SQLite их не знает.
   provider          String
-  // sub у Google, id у GitHub (строкой).
   providerUserId    String
-  // GitHub может не отдать email, поэтому поле необязательное и не уникальное.
   email             String?
   displayName       String
   avatarUrl         String?
-  // Настройки уведомлений (spec 8.5): какие типы присылать и как часто
-  // сервер пересчитывает набор. Интервал — 30, 60 или 300 секунд,
-  // проверяется в gateway.
   notifyOverdue     Boolean  @default(true)
   notifyDueSoon     Boolean  @default(true)
   notifyIntervalSec Int      @default(60)
@@ -36,51 +24,33 @@ model User {
   tasks            Task[]
   notificationAcks NotificationAck[]
 
-  // Пользователь определяется парой провайдер + id у провайдера.
   @@unique([provider, providerUserId])
 }
 
-// Список (проект) пользователя (spec 5). Удаление списка удаляет его задачи
-// (spec 4, решение 4).
 model List {
   id        Int      @id @default(autoincrement())
-  // Владелец; при удалении пользователя его списки удаляются.
   userId    Int
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  // 1–100 символов после обрезки пробелов — проверяется в DTO.
   name      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   tasks Task[]
 
-  // Все запросы к спискам фильтруются по владельцу.
   @@index([userId])
 }
 
-// Задача (spec 5). Статус и приоритет — строки, проверяются в DTO: схема не
-// зависит от поддержки enum в SQLite.
 model Task {
   id          Int      @id @default(autoincrement())
-  // Удаление списка удаляет его задачи.
   listId      Int
   list        List     @relation(fields: [listId], references: [id], onDelete: Cascade)
-  // Дублирует владельца списка: каждый запрос фильтруется по userId
-  // напрямую. Сервис берёт его из проверенного списка.
   userId      Int
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  // 1–200 символов после обрезки пробелов.
   title       String
   description String   @default("")
-  // TODO, IN_PROGRESS или DONE.
   status      String   @default("TODO")
-  // LOW, MEDIUM или HIGH.
   priority    String   @default("MEDIUM")
-  // YYYY-MM-DD без времени: даты правильно сравниваются как строки.
   dueDate     String?
-  // title и description в нижнем регистре (toLowerCase()), для поиска без
-  // учёта регистра в F4. Заполняет сервис при каждом сохранении: SQLite
-  // lower() переводит в нижний регистр только латиницу.
   searchText  String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -91,18 +61,13 @@ model Task {
   @@index([userId, dueDate])
 }
 
-// Прочитанное уведомление (spec 5, 8.2). Уведомление определяется типом,
-// задачей и сроком: если срок изменился, это новое уведомление, и запись о
-// старом его не скрывает. Удаление задачи или пользователя удаляет записи.
 model NotificationAck {
   id      Int    @id @default(autoincrement())
   userId  Int
   user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   taskId  Int
   task    Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  // overdue или due_soon.
   type    String
-  // Срок задачи на момент прочтения, YYYY-MM-DD.
   dueDate String
 
   @@unique([userId, taskId, type, dueDate])

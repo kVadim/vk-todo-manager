@@ -29,7 +29,6 @@ const SETTINGS: NotificationSettings = {
   intervalSec: 60,
 };
 
-// Управляемый сокет: тест сам вызывает onopen, onmessage и onclose.
 class FakeSocket extends EventTarget implements WebSocket {
   readonly CONNECTING = 0;
   readonly OPEN = 1;
@@ -70,8 +69,6 @@ class FakeSocket extends EventTarget implements WebSocket {
   }
 }
 
-// WebSocket-клиент уведомлений (spec 8.6): состояние, переподключение,
-// отправка сообщений и выход по 4401.
 describe('NotificationsSocket', () => {
   const auth = { clear: vi.fn<AuthService['clear']>() };
   const router = { navigateByUrl: vi.fn<Router['navigateByUrl']>() };
@@ -82,7 +79,6 @@ describe('NotificationsSocket', () => {
     return sockets[sockets.length - 1];
   }
 
-  // Обрыв: до истечения задержки нового сокета нет, после — есть.
   function dropAndWait(delayMs: number): void {
     const count = sockets.length;
     lastSocket().drop(1006);
@@ -146,7 +142,6 @@ describe('NotificationsSocket', () => {
     expect(service.status()).toBe('reconnecting');
   });
 
-  // Задержки 1, 2, 4 … 30 секунд, дальше не растут (spec 8.6).
   it('doubles the reconnect delay up to the maximum', () => {
     service.connect();
 
@@ -172,7 +167,6 @@ describe('NotificationsSocket', () => {
     expect(service.settings()).toEqual(SETTINGS);
   });
 
-  // Два набора подряд оба доходят до подписчиков (toast на каждый).
   it('sets the notifications and emits every batch', () => {
     const batches: NotificationsBatch[] = [];
     service.batches.subscribe((batch) => batches.push(batch));
@@ -232,7 +226,6 @@ describe('NotificationsSocket', () => {
     expect(lastSocket().send).not.toHaveBeenCalled();
   });
 
-  // Предел сервера — 400 id в одном ack (spec 8.5).
   it('splits a large ack into messages of at most 400 ids', () => {
     service.connect();
     lastSocket().open();

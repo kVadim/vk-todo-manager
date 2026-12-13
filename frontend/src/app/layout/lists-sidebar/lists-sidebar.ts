@@ -15,9 +15,6 @@ import { ListsStore } from '../../core/lists.store';
 import { openConfirmDialog } from '../../shared/ui/confirm-dialog/confirm-dialog';
 import { openListDialog } from '../list-dialog/list-dialog';
 
-// Боковая панель со списками (spec 9.2): «All tasks», ссылки на списки,
-// New list и меню Rename / Delete у каждого. Пока идёт загрузка — полоса прогресса,
-// при ошибке — кнопка Retry (spec 9.6).
 @Component({
   imports: [
     MatButton,
@@ -48,7 +45,6 @@ export class ListsSidebar {
     void this.store.load();
   }
 
-  // После создания — сразу на новый список.
   async create(): Promise<void> {
     const list = await openListDialog(this.dialog);
     if (list) {
@@ -60,9 +56,6 @@ export class ListsSidebar {
     await openListDialog(this.dialog, list);
   }
 
-  // Удаление только после подтверждения (spec 9.3). Если удалён открытый
-  // список, страница списка сама уйдёт на / (TaskListPage). Ошибку запроса
-  // показывает interceptor, список тогда остаётся на месте.
   async confirmDelete(list: TaskList): Promise<void> {
     const confirmed = await openConfirmDialog(this.dialog, {
       title: deleteListTitle(list),
@@ -76,13 +69,11 @@ export class ListsSidebar {
     try {
       await this.store.remove(list.id);
     } catch {
-      // Toast уже показан interceptor'ом.
+      // The interceptor has already shown a toast.
     }
   }
 }
 
-// Текст подтверждения (spec 9.3): «Delete "Work" and its 12 tasks?», для
-// одной задачи — «its 1 task», без задач — просто «Delete "Work"?».
 function deleteListTitle(list: TaskList): string {
   const count = list.taskCount;
   if (count === 0) {

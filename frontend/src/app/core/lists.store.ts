@@ -7,10 +7,6 @@ import { inlineValidationErrors } from './http-context';
 const LISTS_URL = '/api/lists';
 const SAMPLE_DATA_URL = '/api/sample-data';
 
-// Единственный источник списков (архитектура 3.2): их читают боковая
-// панель, главная страница и страница списка. Состояние меняется только
-// после ответа сервера. Ошибки запросов показывает errorInterceptor (toast),
-// сюда они приходят, чтобы вызывающий код мог на них отреагировать.
 @Injectable({ providedIn: 'root' })
 export class ListsStore {
   private readonly http = inject(HttpClient);
@@ -20,15 +16,10 @@ export class ListsStore {
   private readonly loadedState = signal(false);
   private readonly errorState = signal(false);
 
-  // Номер «сессии» store: reset() его увеличивает, и ответ запроса,
-  // начатого до сброса (например, до выхода), уже не попадёт в состояние.
   private generation = 0;
 
   readonly lists: Signal<TaskList[]> = this.listsState.asReadonly();
   readonly loading: Signal<boolean> = this.loadingState.asReadonly();
-  // Первая загрузка завершилась успешно: отличает «ещё не загружено» от
-  // «списков нет» (главная страница показывает пустое состояние только во
-  // втором случае).
   readonly loaded: Signal<boolean> = this.loadedState.asReadonly();
   readonly error: Signal<boolean> = this.errorState.asReadonly();
 
@@ -54,9 +45,6 @@ export class ListsStore {
     }
   }
 
-  // Тихая перезагрузка после изменения задач: обновляет счётчики без
-  // полосы загрузки в боковой панели. Ошибку покажет interceptor, списки
-  // останутся прежними.
   async refresh(): Promise<void> {
     const generation = this.generation;
 
@@ -67,13 +55,10 @@ export class ListsStore {
         this.loadedState.set(true);
       }
     } catch {
-      // Toast уже показан interceptor'ом.
+      // The interceptor has already shown a toast.
     }
   }
 
-  // Тестовые данные (spec 7.3): ответ — все списки пользователя со
-  // счётчиками. 409, если списки уже есть: toast покажет interceptor, а
-  // списки перечитываются, чтобы показать актуальные.
   async createSampleData(): Promise<void> {
     const generation = this.generation;
 
@@ -90,8 +75,6 @@ export class ListsStore {
     }
   }
 
-  // Новый список — в конец: порядок как у сервера, по времени создания.
-  // create и rename вызывает диалог списка: ошибки 400 он показывает у поля.
   async create(name: string): Promise<TaskList> {
     const generation = this.generation;
     const body: ListNameRequest = { name };
@@ -128,8 +111,6 @@ export class ListsStore {
     );
   }
 
-  // Вызывает Shell при уничтожении (выход, 401): следующий пользователь не
-  // увидит чужих списков даже на мгновение.
   reset(): void {
     this.generation++;
     this.listsState.set([]);
@@ -138,8 +119,6 @@ export class ListsStore {
     this.errorState.set(false);
   }
 
-  // Меняет списки, только если с начала запроса не было reset(): ответ,
-  // пришедший после выхода, не должен попасть к следующему пользователю.
   private updateLists(
     generation: number,
     change: (lists: TaskList[]) => TaskList[],

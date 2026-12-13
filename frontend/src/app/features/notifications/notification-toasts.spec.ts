@@ -24,8 +24,6 @@ function overdue(taskId: number): NotificationItem {
   };
 }
 
-// Toast по наборам уведомлений (spec 9.5): первый набор — сводка, дальше —
-// по одному на новое уведомление, очередью.
 describe('NotificationToasts', () => {
   const batches = new Subject<NotificationsBatch>();
   const snackBar = {
@@ -34,11 +32,14 @@ describe('NotificationToasts', () => {
         message: string,
         action: string,
         config: MatSnackBarConfig,
-      ) => { afterDismissed: () => Observable<MatSnackBarDismiss> }
+      ) => {
+        afterDismissed: () => Observable<MatSnackBarDismiss>;
+        dismiss: () => void;
+      }
     >(),
   };
-  // Закрытие каждого toast, по порядку открытия.
   let dismissals: Subject<MatSnackBarDismiss>[];
+  let dismissCalls: number;
   let toasts: NotificationToasts;
 
   function dismiss(index: number): void {
@@ -51,12 +52,19 @@ describe('NotificationToasts', () => {
 
   beforeEach(() => {
     dismissals = [];
+    dismissCalls = 0;
     snackBar.open.mockReset();
     snackBar.open.mockImplementation(() => {
       const dismissed = new Subject<MatSnackBarDismiss>();
       dismissals.push(dismissed);
 
-      return { afterDismissed: () => dismissed };
+      return {
+        afterDismissed: () => dismissed,
+        dismiss: () => {
+          dismissCalls++;
+          dismissed.next({ dismissedByAction: false });
+        },
+      };
     });
 
     TestBed.configureTestingModule({
@@ -89,7 +97,6 @@ describe('NotificationToasts', () => {
     expect(snackBar.open).not.toHaveBeenCalled();
   });
 
-  // MatSnackBar показывает одно сообщение: второй ждёт закрытия первого.
   it('queues separate toasts until the previous one is dismissed', () => {
     batches.next({ reason: 'connect', items: [] });
 
@@ -136,5 +143,15 @@ describe('NotificationToasts', () => {
     batches.next({ reason: 'connect', items: [overdue(1)] });
 
     expect(texts()).toEqual(['1 overdue', '1 overdue']);
+  });
+
+  it('closes the open toast and drops the queue when stopped', () => {
+    batches.next({ reason: 'connect', items: [] });
+    batches.next({ reason: 'interval', items: [overdue(1), overdue(2)] });
+
+    toasts.stop();
+
+    expect(dismissCalls).toBe(1);
+    expect(texts()).toEqual(['Overdue: Task 1']);
   });
 });

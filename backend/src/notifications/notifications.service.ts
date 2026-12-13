@@ -10,13 +10,8 @@ import {
   toNotifications,
 } from './notification-rules.js';
 
-// Коды Prisma, которые ack пропускает: запись уже есть (вторая вкладка
-// успела раньше) или задачу удалили между расчётом набора и записью.
 const SKIPPED_ACK_ERRORS = new Set(['P2002', 'P2003']);
 
-// Наборы уведомлений и прочтения (spec 8.2). Каждый метод получает userId
-// первым аргументом и фильтрует по нему: чужие задачи и прочтения в набор
-// не попадают.
 @Injectable()
 export class NotificationsService {
   constructor(
@@ -24,8 +19,6 @@ export class NotificationsService {
     private readonly clock: Clock,
   ) {}
 
-  // Текущий набор: задачи не DONE со сроком не позже D + 3, включённые
-  // типы, без прочитанных. Правила — в toNotifications().
   async findForUser(
     userId: number,
     types: readonly NotificationType[],
@@ -71,9 +64,6 @@ export class NotificationsService {
     );
   }
 
-  // Отмечает прочитанными только id из текущего набора пользователя;
-  // чужие, устаревшие и выдуманные молча игнорируются (spec 8.1). Запись
-  // строится из найденного уведомления, а не из строки клиента.
   async ack(
     userId: number,
     types: readonly NotificationType[],

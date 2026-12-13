@@ -1,6 +1,5 @@
 import { isTestLoginEnabled } from './test-login.condition.js';
 
-// Тестовый вход включается только при AUTH_TEST_LOGIN=true вне production.
 describe('isTestLoginEnabled', () => {
   it.each([
     ['true', undefined, true],

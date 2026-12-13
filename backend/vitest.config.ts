@@ -8,7 +8,6 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
-    // Unit-тестов пока нет: без этого `npm run test` падал бы ещё до e2e.
     passWithNoTests: true,
   },
 });

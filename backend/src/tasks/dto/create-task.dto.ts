@@ -18,7 +18,6 @@ import { MaxTextLength } from '../../common/max-text-length.js';
 import { trim } from '../../common/trim.js';
 import { TASK_PRIORITIES, TASK_STATUSES } from '../task-values.js';
 
-// Тело POST /api/lists/:listId/tasks (spec 5, 7.3).
 export class CreateTaskDto implements CreateTaskRequest {
   @ApiProperty({ example: 'Prepare report', minLength: 1, maxLength: 200 })
   @Transform(trim)
@@ -27,7 +26,6 @@ export class CreateTaskDto implements CreateTaskRequest {
   @MaxTextLength(200)
   title: string;
 
-  // Хранится как есть, без обрезки.
   @ApiPropertyOptional({ example: '', maxLength: 5000, default: '' })
   @ValidateIf(isPresent)
   @IsString()
@@ -44,7 +42,6 @@ export class CreateTaskDto implements CreateTaskRequest {
   @IsIn(TASK_PRIORITIES)
   priority?: TaskPriority;
 
-  // null или отсутствие — задача без срока.
   @ApiPropertyOptional({
     type: String,
     format: 'date',

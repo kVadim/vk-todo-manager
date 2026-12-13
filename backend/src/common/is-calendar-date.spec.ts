@@ -1,6 +1,5 @@
 import { isCalendarDate } from './is-calendar-date.js';
 
-// Проверка строки YYYY-MM-DD как настоящей даты календаря (spec 5, 7.3).
 describe('isCalendarDate', () => {
   it.each([
     '2026-01-01',
@@ -22,7 +21,6 @@ describe('isCalendarDate', () => {
     expect(isCalendarDate(value)).toBe(false);
   });
 
-  // Год до 100 Date.UTC читает как 19xx, такая дата отклоняется.
   it('rejects a year below 100', () => {
     expect(isCalendarDate('0050-01-01')).toBe(false);
   });

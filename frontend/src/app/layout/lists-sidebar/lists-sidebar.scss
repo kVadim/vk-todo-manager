@@ -43,16 +43,12 @@
   list-style: none;
 }
 
-// Строка: ссылка на всю ширину, кнопка меню справа.
 .lists-sidebar__item {
   display: flex;
   align-items: center;
   gap: 0.25rem;
 }
 
-// Пункт навигации в стиле Material 3: скруглённый, с подсветкой при
-// наведении и выделением текущего списка. Состояния — из системных
-// токенов темы.
 .lists-sidebar__link {
   display: flex;
   flex: 1;
@@ -75,7 +71,6 @@
   }
 }
 
-// Длинное название обрезается многоточием, счётчик остаётся виден.
 .lists-sidebar__name {
   flex: 1;
   overflow: hidden;
@@ -83,7 +78,6 @@
   white-space: nowrap;
 }
 
-// Размер шрифта иконки равен её размеру в px.
 .lists-sidebar__icon {
   width: 20px;
   height: 20px;

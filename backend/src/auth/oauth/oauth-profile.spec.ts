@@ -2,7 +2,6 @@ import type { Profile as GithubProfile } from 'passport-github2';
 import type { Profile as GoogleProfile } from 'passport-google-oauth20';
 import { fromGithubProfile, fromGoogleProfile } from './oauth-profile.js';
 
-// Профили в том виде, в каком их собирают passport-стратегии.
 function googleProfile(overrides: Partial<GoogleProfile> = {}): GoogleProfile {
   return {
     provider: 'google',

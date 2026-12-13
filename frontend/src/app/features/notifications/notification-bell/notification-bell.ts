@@ -18,8 +18,6 @@ import { MatIcon } from '@angular/material/icon';
 import { NotificationsSocket } from '../../../core/notifications-socket';
 import { NotificationPanel } from '../notification-panel/notification-panel';
 
-// Панель — под кнопкой, правым краем к её правому краю; не помещается —
-// над кнопкой.
 const PANEL_POSITIONS: ConnectedPosition[] = [
   {
     originX: 'end',
@@ -37,8 +35,6 @@ const PANEL_POSITIONS: ConnectedPosition[] = [
   },
 ];
 
-// Колокольчик со счётчиком (spec 9.2, 9.5). Панель — на CDK Overlay, а не
-// MatMenu: в ней переключатели и выбор, а меню закрывается по клику.
 @Component({
   imports: [
     CdkConnectedOverlay,
@@ -62,8 +58,6 @@ export class NotificationBell {
     () => this.socket.notifications().length,
   );
 
-  // read: ElementRef — на кнопке компонент MatIconButton, и без read ссылка
-  // #button вернула бы его экземпляр, а не DOM-элемент.
   private readonly button = viewChild.required('button', {
     read: ElementRef<HTMLButtonElement>,
   });
@@ -72,7 +66,6 @@ export class NotificationBell {
     this.open.update((open) => !open);
   }
 
-  // Закрыть и вернуть фокус на кнопку, если панель была открыта.
   close(): void {
     if (!this.open()) {
       return;

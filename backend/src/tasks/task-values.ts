@@ -1,7 +1,5 @@
 import type { DueFilter, TaskPriority, TaskStatus } from '@vk-todo/shared';
 
-// Допустимые значения для @IsIn и Swagger (spec 5). satisfies сверяет их с
-// типами из shared/: опечатка в значении не скомпилируется.
 export const TASK_STATUSES = [
   'TODO',
   'IN_PROGRESS',

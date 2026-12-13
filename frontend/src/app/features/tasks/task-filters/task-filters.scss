@@ -1,4 +1,3 @@
-// Строка с переносом: поиск занимает остаток строки, выборы — справа.
 .task-filters {
   display: flex;
   flex-wrap: wrap;
@@ -10,8 +9,6 @@
   flex: 1 1 240px;
 }
 
-// Рамка фокуса с клавиатуры — своя: у mat-select Material меняет только
-// линию снизу.
 .task-filters__select {
   width: 160px;
   border-radius: var(--mat-sys-corner-extra-small);
@@ -22,7 +19,6 @@
   }
 }
 
-// Узкий экран: поиск на всю ширину, под ним выборы по два в ряд.
 @media (width < 768px) {
   .task-filters {
     display: grid;

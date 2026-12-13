@@ -1,175 +1,174 @@
-# Архитектура
+# Architecture
 
-Как код делится на модули и компоненты и как они связаны. Что приложение делает и почему — в [spec.md](../spec.md), здесь его разделы указаны в скобках. Файл составлен на шаге 4, до каркаса (2026-11-23). Если при реализации фичи устройство меняется, этот файл обновляется вместе с кодом.
+How the code is split into modules and components and how they connect. What the application does and why is in [spec.md](../spec.md); its sections are given here in parentheses. This file was written in step 4, before the skeleton (2026-11-23). When a feature changes the design, this file is updated together with the code.
 
 ---
 
-## 1. Общая схема
+## 1. Overview
 
 ```
-Браузер ──> :4200  Angular dev server ──proxy /api, /ws──> :3000  NestJS ──> Prisma ──> SQLite
+Browser ──> :4200  Angular dev server ──proxy /api, /ws──> :3000  NestJS ──> Prisma ──> SQLite
                    frontend/                                       backend/
                         └──────────── import type ── shared/ ── import type ───┘
 ```
 
-- Браузер работает только с `:4200`, туда же ведут callback-адреса OAuth. Cookie ставится для этого адреса, CORS не нужен (3, 11).
-- `shared/` содержит только типы. Обе части подключают его через `import type`, поэтому собирать `shared/` отдельно не нужно (раздел 4 ниже).
+- The browser talks only to `:4200`, and the OAuth callback URLs point there too. The cookie is set for this origin, so no CORS is needed (3, 11).
+- `shared/` contains only types. Both apps import it with `import type`, so `shared/` needs no build of its own (section 4 below).
 
 ---
 
-## 2. Бэкенд
+## 2. Backend
 
-### 2.1. Модули
+### 2.1. Modules
 
-| Модуль | Что внутри |
+| Module | Contents |
 |---|---|
-| `AppModule`, `configureApp()` | Проверка env при старте. Глобальные `APP_FILTER` (формат ошибок 7.2) и `APP_PIPE` (`ValidationPipe` с `whitelist` и `forbidNonWhitelisted`); глобальный `APP_GUARD` (JWT) объявлен в `AuthModule`, рядом со своими зависимостями. `configureApp(app)` ставит префикс `/api`, `WsAdapter`, cookie-parser, проверку `Origin` изменяющих запросов (`common/origin-check.ts`, 403 при чужом `Origin`) и Swagger на `/api/docs`. Её вызывают и `main.ts`, и e2e-тесты, поэтому тесты идут через ту же настройку, что и приложение. `main.ts` слушает только `127.0.0.1` |
-| `PrismaModule` (global) | `PrismaService` с адаптером `@prisma/adapter-better-sqlite3` |
-| `ClockModule` (global) | Абстрактный класс `Clock` с `today(): string` — он же токен DI. `SystemClock` берёт локальную дату сервера (7.1). Функции для дат `YYYY-MM-DD`, например `addDays`: их используют фильтр `due`, уведомления и тестовые данные |
-| `AuthModule` | `AuthController` (6). Стратегии Google и GitHub, своё хранилище `state` и PKCE verifier на подписанной cookie `todo_oauth_<provider>`. `GoogleAuthGuard` и `GithubAuthGuard` при ошибке входа не бросают 401, а оставляют `request.user = null`: контроллер перенаправляет на `/login?error=oauth_failed`. `SessionService` — подпись JWT, установка и удаление cookie `todo_session`, `authenticate()` — пользователь по cookie; модуль его экспортирует для тестового входа и gateway. Глобальный `JwtAuthGuard` (`APP_GUARD`), декораторы `@Public()` и `@CurrentUser()` |
-| `TestLoginModule` | `POST /api/auth/test-login`. Подключается в `AppModule` через `ConditionalModule.registerWhen()`, только если `AUTH_TEST_LOGIN=true` и `NODE_ENV` не `production`: иначе маршрута нет вовсе |
-| `UsersModule` | `UsersService`: upsert по (`provider`, `providerUserId`), поиск по id, сохранение настроек уведомлений |
-| `ListsModule` | CRUD списков (7.3). Счётчики `taskCount` и `openTaskCount` — одним `task.groupBy` по (`listId`, `status`) для всех списков пользователя: у `_count` нельзя два счётчика одной связи. `findOwned(userId, listId)` — общий метод проверки владельца, при чужом списке 404 |
-| `TasksModule` | `/lists/:listId/tasks`, `/tasks` («All tasks», F4) и `/tasks/:id`. Оба списочных запроса идут через один метод `find()` с необязательным `listId` (7.4): статус, приоритет и срок — условие Prisma (`taskWhere()`, всё через `AND`), подстрока — в коде (`searchMatcher()`): Prisma переводит `contains` в `LIKE` без экранирования `%` и `_`. Сервис заполняет `searchText` (`toSearchText()`) при каждом сохранении, `userId` задачи берёт из проверенного списка и сортирует результат в коде (`compareTasks()`). В DTO `null` допустим только в `dueDate`: для остальных полей `@ValidateIf(isPresent)` вместо `@IsOptional()`; дата — `@IsCalendarDate()`. Параметры — `TaskQueryDto` (`search`, `status`, `priority`, `due`): с ним глобальный pipe отвечает 400 на неверные, повторённые и неизвестные параметры |
-| `SampleDataModule` | `POST /api/sample-data` (7.3). Создаёт данные через `ListsService` и `TasksService`, чтобы не обходить `searchText` и проверки. Сроки — от `Clock.today()` через `addDays`. Если списки уже есть — 409 |
-| `NotificationsModule` | `NotificationsService` — расчёт набора уведомлений (`toNotifications()`, чистая функция правил) и `ack` (8.2). `NotificationsGateway` — соединения `/ws` (8.1, 8.3) |
-| `common/` | Exception filter и `exceptionFactory`, который превращает ошибки class-validator в `details[]` (7.2). `ParseIdPipe` — `id` из пути, целое 1…2147483647 в десятичной записи без знака и ведущих нулей, иначе 400 с `details` (7.1). Глобальный `ValidationPipe` параметры пути не приводит к числу (`ApiValidationPipe`), иначе `ParseIdPipe` видел бы 1000 вместо «1e3». `orNotFound()` — ошибку Prisma P2025 у `update` и `delete` с `where: { id, userId }` превращает в 404; `create` задачи передаёт ему P2003 (список удалили между проверкой и вставкой). `ApiValidationPipe` до преобразования проверяет глубину тела и query без рекурсии: больше 10 уровней — 400, иначе `class-transformer` переполнял стек. `@MaxTextLength()` — длина по `String.length`, как у `Validators.maxLength` на фронтенде (spec 5), вместо `@MaxLength()` |
+| `AppModule`, `configureApp()` | Env validation at startup. Global `APP_FILTER` (error format 7.2) and `APP_PIPE` (`ValidationPipe` with `whitelist` and `forbidNonWhitelisted`); the global `APP_GUARD` (JWT) is declared in `AuthModule`, next to its dependencies. `configureApp(app)` sets the `/api` prefix, `WsAdapter`, cookie-parser, the `Origin` check for state-changing requests (`common/origin-check.ts`, 403 for a foreign `Origin`) and Swagger at `/api/docs`. Both `main.ts` and the e2e tests call it, so the tests run through the same setup as the app. `main.ts` listens on `127.0.0.1` only |
+| `PrismaModule` (global) | `PrismaService` with the `@prisma/adapter-better-sqlite3` adapter |
+| `ClockModule` (global) | Abstract class `Clock` with `today(): string`, which is also the DI token. `SystemClock` takes the server's local date (7.1). Helpers for `YYYY-MM-DD` dates such as `addDays`, used by the `due` filter, notifications and sample data |
+| `AuthModule` | `AuthController` (6). Google and GitHub strategies, a custom store for `state` and the PKCE verifier in the signed cookie `todo_oauth_<provider>`. On a failed sign-in `GoogleAuthGuard` and `GithubAuthGuard` do not throw 401 but leave `request.user = null`, and the controller redirects to `/login?error=oauth_failed`. `SessionService` signs the JWT, sets and clears the `todo_session` cookie, and `authenticate()` returns the user from the cookie; the module exports it for test login and the gateway. Global `JwtAuthGuard` (`APP_GUARD`), `@Public()` and `@CurrentUser()` decorators |
+| `TestLoginModule` | `POST /api/auth/test-login`. Registered in `AppModule` through `ConditionalModule.registerWhen()` only if `AUTH_TEST_LOGIN=true` and `NODE_ENV` is not `production`; otherwise the route does not exist at all |
+| `UsersModule` | `UsersService`: upsert by (`provider`, `providerUserId`), lookup by id, saving notification settings |
+| `ListsModule` | List CRUD (7.3). The `taskCount` and `openTaskCount` counters come from one `task.groupBy` by (`listId`, `status`) for all lists of the user: `_count` cannot hold two counters of the same relation. `findOwned(userId, listId)` is the shared owner check, 404 for another user's list |
+| `TasksModule` | `/lists/:listId/tasks`, `/tasks` ("All tasks", F4) and `/tasks/:id`. Both list queries go through one `find()` method with an optional `listId` (7.4): status, priority and due date are a Prisma condition (`taskWhere()`, everything combined with `AND`), the substring match is done in code (`searchMatcher()`) because Prisma turns `contains` into `LIKE` without escaping `%` and `_`. The service fills `searchText` (`toSearchText()`) on every save, takes the task's `userId` from the checked list and sorts the result in code (`compareTasks()`). In DTOs `null` is allowed only in `dueDate`: the other fields use `@ValidateIf(isPresent)` instead of `@IsOptional()`; the date uses `@IsCalendarDate()`. Query parameters use `TaskQueryDto` (`search`, `status`, `priority`, `due`), so the global pipe answers 400 to invalid, repeated and unknown parameters |
+| `SampleDataModule` | `POST /api/sample-data` (7.3). Creates the data through `ListsService` and `TasksService` so `searchText` and the checks are not bypassed. Due dates are computed from `Clock.today()` with `addDays`. If the user already has lists, 409 |
+| `NotificationsModule` | `NotificationsService` computes the notification set (`toNotifications()`, a pure function of the rules) and handles `ack` (8.2). `NotificationsGateway` handles `/ws` connections (8.1, 8.3) |
+| `common/` | Exception filter and an `exceptionFactory` that turns class-validator errors into `details[]` (7.2). `ParseIdPipe`: the path `id` must be an integer 1…2147483647 in decimal without a sign or leading zeros, otherwise 400 with `details` (7.1). The global `ValidationPipe` does not convert path parameters to numbers (`ApiValidationPipe`), otherwise `ParseIdPipe` would see 1000 instead of "1e3". `orNotFound()` turns Prisma error P2025 from `update` and `delete` with `where: { id, userId }` into 404; task `create` passes P2003 to it (the list was deleted between the check and the insert). Before transformation `ApiValidationPipe` checks the depth of the body and query without recursion: more than 10 levels is 400, otherwise `class-transformer` overflowed the stack. `@MaxTextLength()` measures length with `String.length`, like `Validators.maxLength` on the frontend (spec 5), instead of `@MaxLength()` |
 
-### 2.2. Зависимости
+### 2.2. Dependencies
 
 ```
 AuthModule ──────────> UsersModule
 TasksModule ─────────> ListsModule (findOwned), ClockModule
 SampleDataModule ────> ListsModule, TasksModule, ClockModule
 NotificationsModule ─> AuthModule (SessionService), UsersModule, ClockModule
-все сервисы ─────────> PrismaModule
+all services ────────> PrismaModule
 ```
 
-Обратных зависимостей нет. В частности, `TasksModule` ничего не знает о WebSocket: уведомления пересчитываются только по таймеру (8.3).
+There are no reverse dependencies. In particular, `TasksModule` knows nothing about the WebSocket: notifications are recomputed only by the timer (8.3).
 
-### 2.3. Сквозные правила
+### 2.3. Cross-cutting rules
 
-- **Владелец.** Каждый метод сервисов списков, задач и прочтений получает `userId` первым аргументом и фильтрует по нему. Чужой или несуществующий ресурс — `NotFoundException`, то есть 404 (7.1).
-- **Текущий пользователь.** `JwtAuthGuard` вызывает `SessionService.authenticate()`: проверка JWT из cookie, загрузка пользователя по `sub` и проверка, что JWT выпущен не раньше, чем создан пользователь. Не прошло — 401 (7.1). Контроллеры получают пользователя через `@CurrentUser()`.
-- **Дата.** «Сегодня» — только `Clock.today()`. Тесты подменяют `Clock` через `overrideProvider(Clock)`.
-- **Ошибки.** REST-ошибки проходят через exception filter (7.2). Ошибки в сообщениях WebSocket не бросаются, а отправляются событием `error` (8.4), соединение остаётся открытым.
+- **Owner.** Every method of the list, task and acknowledgement services takes `userId` as its first argument and filters by it. Another user's or a missing resource is a `NotFoundException`, that is 404 (7.1).
+- **Current user.** `JwtAuthGuard` calls `SessionService.authenticate()`: it verifies the JWT from the cookie, loads the user by `sub` and checks that the JWT was issued no earlier than the user was created. If any check fails, 401 (7.1). Controllers get the user through `@CurrentUser()`.
+- **Date.** "Today" comes only from `Clock.today()`. Tests replace `Clock` with `overrideProvider(Clock)`.
+- **Errors.** REST errors go through the exception filter (7.2). Errors in WebSocket messages are not thrown but sent as an `error` event (8.4), and the connection stays open.
 
-### 2.4. Вход (F1)
+### 2.4. Sign-in (F1)
 
 ```
-GET /api/auth/google ──> стратегия: state и PKCE verifier в cookie todo_oauth_google ──> Google
-GET /api/auth/google/callback ──> проверка state, cookie удаляется ──> обмен code на токен
-  ──> профиль ──> UsersService.upsertFromProvider ──> SessionService ставит todo_session
+GET /api/auth/google ──> strategy: state and PKCE verifier in cookie todo_oauth_google ──> Google
+GET /api/auth/google/callback ──> state check, cookie cleared ──> code exchanged for a token
+  ──> profile ──> UsersService.upsertFromProvider ──> SessionService sets todo_session
   ──> redirect FRONTEND_URL
-  при ошибке ──> redirect /login?error=oauth_failed
+  on error ──> redirect /login?error=oauth_failed
 ```
 
-GitHub устроен так же, но без PKCE. Email — основной подтверждённый из `GET /user/emails`: стратегия создаётся с `allRawEmails: true`, иначе `passport-github2` берёт основной адрес без проверки `verified` (6).
+GitHub works the same way, without PKCE. The email is the primary verified one from `GET /user/emails`: the strategy is created with `allRawEmails: true`, otherwise `passport-github2` takes the primary address without checking `verified` (6).
 
 ### 2.5. WebSocket (F5)
 
-Каждое соединение хранит своё состояние: `userId`, таймер и id из последней отправки. Gateway ведёт словарь «`userId` → открытые соединения».
+Each connection keeps its own state: `userId`, a timer and the ids from the last send. The gateway keeps a map "`userId` → open connections".
 
-- **Подключение:** в `handleConnection` проверить `Origin`, затем cookie через `SessionService.authenticate()` — ту же проверку, что у `JwtAuthGuard`; при ошибке закрыть с кодом 4401. Cookie разбирает `session-cookie.ts`: `cookie-parser` на запрос подключения не действует. Иначе зарегистрировать соединение, отправить `subscribed` и набор с `reason: "connect"` и запустить таймер с интервалом из настроек пользователя.
-- **Сообщения без `@SubscribeMessage` (F5).** Обработчик `message` вешается на сокет вручную, только после проверки при подключении (`ws-messages.ts` разбирает и проверяет сообщение DTO class-validator). Глобальные `JwtAuthGuard` и `ApiExceptionFilter` рассчитаны на HTTP и на сообщения не действуют, поэтому не меняются; сообщение до проверки обработать нельзя. Каждый обработчик сам ловит свои ошибки, иначе исключение в обработчике сокета уронило бы процесс. ~~Замечание F1: обработать `context.getType() === 'ws'` в `JwtAuthGuard`~~ — не нужно без `@SubscribeMessage`.
-- **Тик таймера:** пересчитать набор и отправить, только если набор id изменился. Тик — отдельный метод; `tickAll()` проходит по всем соединениям, тесты могут вызвать его напрямую, не дожидаясь интервала (10.3).
-- **`subscribe`:** сохранить настройки через `UsersService`. Во всех соединениях пользователя перезапустить таймер и отправить `subscribed` и набор (8.3).
-- **`ack`:** оставить только id из текущего набора пользователя, сохранить `NotificationAck`, отправить набор во все соединения пользователя.
-- **Отключение:** остановить таймер и убрать соединение из словаря.
-- **Пределы (замечания M1 и M2 `security-reviewer` в F5).** Сообщения соединения идут через очередь-цепочку промисов (`queue`), вместе с первыми сообщениями после подключения и тиками таймера (набор по таймеру не вклинится между ответами, а тесты проверяют «ничего не пришло» пробным сообщением без пауз): `better-sqlite3` выполняет запросы в главном потоке, и параллельный поток сообщений тормозил бы сервер для всех. Больше 10 сообщений в очереди или больше 10 соединений у пользователя — закрытие с `1008`; больше 1 МБ в буфере отправки — `terminate()`.
+- **Connect:** in `handleConnection` check `Origin`, then the cookie through `SessionService.authenticate()`, the same check as in `JwtAuthGuard`; on failure close with code 4401. The cookie is parsed by `session-cookie.ts`: `cookie-parser` does not run on the upgrade request. Otherwise register the connection, send `subscribed` and the set with `reason: "connect"`, and start the timer with the interval from the user's settings.
+- **Messages without `@SubscribeMessage` (F5).** The `message` handler is attached to the socket by hand, only after the connection check (`ws-messages.ts` parses the message and validates it with class-validator DTOs). The global `JwtAuthGuard` and `ApiExceptionFilter` are built for HTTP and do not apply to messages, so they stay unchanged; a message cannot be handled before the check. Each handler catches its own errors, otherwise an exception in a socket handler would crash the process. ~~F1 note: handle `context.getType() === 'ws'` in `JwtAuthGuard`~~ — not needed without `@SubscribeMessage`.
+- **Timer tick:** recompute the set and send it only if the set of ids changed. The tick is a separate method; `tickAll()` goes through all connections, and tests can call it directly without waiting for the interval (10.3).
+- **`subscribe`:** save the settings through `UsersService`. In every connection of the user restart the timer and send `subscribed` and the set (8.3).
+- **`ack`:** keep only ids from the user's current set, save `NotificationAck`, send the set to every connection of the user.
+- **Disconnect:** stop the timer and remove the connection from the map.
+- **Limits (findings M1 and M2 of `security-reviewer` in F5).** A connection's messages go through a promise-chain queue (`queue`), together with the first messages after connecting and the timer ticks (a timer set cannot slip in between replies, and tests check "nothing arrived" with a probe message instead of pauses): `better-sqlite3` runs queries on the main thread, and a parallel stream of messages would slow the server down for everyone. More than 10 queued messages or more than 10 connections per user closes with `1008`; more than 1 MB in the send buffer calls `terminate()`.
 
 ---
 
-## 3. Фронтенд
+## 3. Frontend
 
-Standalone-компоненты, без Zone.js, состояние — на сигналах (2).
+Standalone components, no Zone.js, state in signals (2).
 
-### 3.1. Структура
+### 3.1. Structure
 
 ```
-core/       AuthService (auth.service.ts) — user (signal), loadMe() для
+core/       AuthService (auth.service.ts) — user (signal), loadMe() for
               provideAppInitializer, logout(), clear()
             authGuard, guestGuard (auth.guards.ts); errorInterceptor
-              (error.interceptor.ts) — 401 → /login, иначе toast; запросы с
-              меткой SKIP_ERROR_HANDLING (http-context.ts) не трогает
+              (error.interceptor.ts) — 401 → /login, otherwise a toast;
+              leaves requests marked SKIP_ERROR_HANDLING (http-context.ts) alone
             NotificationsSocket (notifications-socket.ts) — WebSocket,
-              переподключение 1, 2, 4 … 30 с, signals status, notifications,
-              settings; batches (Observable: каждый набор с reason, для
-              toast); subscribe(), ack(), 4401 → /login; WEB_SOCKET_FACTORY —
-              подмена WebSocket в тестах; подключает и отключает Shell
+              reconnect after 1, 2, 4 … 30 s, signals status, notifications,
+              settings; batches (Observable: every set with its reason, for
+              toasts); subscribe(), ack(), 4401 → /login; WEB_SOCKET_FACTORY —
+              replaces WebSocket in tests; Shell connects and disconnects it
             ListsStore (lists.store.ts) — lists, loading, loaded, error; load,
-              refresh (без полосы загрузки, ради счётчиков), createSampleData,
-              create, rename, remove, reset; загружает и сбрасывает Shell
-            dates.ts — YYYY-MM-DD ↔ Date по локальным компонентам, formatDueDate
+              refresh (no progress bar, for the counters), createSampleData,
+              create, rename, remove, reset; Shell loads and resets it
+            dates.ts — YYYY-MM-DD ↔ Date from local date parts, formatDueDate
             form-errors.ts — applyServerErrors, errorText, validationDetails
-            даты — Date ↔ YYYY-MM-DD по локальным компонентам
-layout/     ShellComponent — шапка (ConnectionStatus, NotificationBell,
+layout/     ShellComponent — header (ConnectionStatus, NotificationBell,
               UserMenu), MatSidenav (side, < 768px — over), router-outlet;
-              отдельного AppHeader нет — шапка из трёх элементов
-            UserMenu — аватар, имя, меню с Logout
+              no separate AppHeader: the header has three items
+            UserMenu — avatar, name, menu with Logout
             ConnectionStatus — Connecting… / Live / Reconnecting…, role="status"
-            ListsSidebar — «All tasks» и свой список ссылок (не mat-nav-list: кнопка меню внутри
-              ссылки недопустима), New list, меню Rename / Delete
-            ListDialog (New list и Rename), openListDialog()
+            ListsSidebar — "All tasks" and its own list of links (not mat-nav-list:
+              a menu button inside a link is invalid), New list, Rename / Delete menu
+            ListDialog (New list and Rename), openListDialog()
 features/   auth/LoginPage
-            lists/HomePage — `/`: переход на первый список или пустое состояние
-            tasks/TasksApi — create, update, remove; tasksUrl для httpResource
-            tasks/task-query.ts — фильтры из адреса и обратно, параметры API
-            tasks/TaskListPage — `/lists/:listId` и `/tasks` («All tasks», F4;
-              режим — `data.mode` маршрута, query его не перекроет),
-              задачи через httpResource;
-              TaskFilters; TaskItem (строка или карточка, в «All tasks» —
-              с названием списка); TaskDialog (в «All tasks» — с выбором списка)
-            notifications/NotificationBell — кнопка с MatBadge, панель на
-              CdkConnectedOverlay; NotificationPanel — группы, Mark as read,
-              Mark all as read, настройки (MatSlideToggle, MatSelect);
-              NotificationToasts — правила toast (9.5), очередь MatSnackBar;
-              notification-text.ts — сводка и подписи
-shared/ui/  EmptyState — четыре пустых состояния (9.6), уровень заголовка
-              задаётся (на странице без h1 — h1)
-            ConfirmDialog — подтверждение удаления на MatDialog, openConfirmDialog()
+            lists/HomePage — `/`: go to the first list or show the empty state
+            tasks/TasksApi — create, update, remove; tasksUrl for httpResource
+            tasks/task-query.ts — filters from the address and back, API parameters
+            tasks/TaskListPage — `/lists/:listId` and `/tasks` ("All tasks", F4;
+              the mode comes from the route's `data.mode`, a query cannot override it),
+              tasks through httpResource;
+              TaskFilters; TaskItem (row or card, with the list name in
+              "All tasks"); TaskDialog (with a list select in "All tasks")
+            notifications/NotificationBell — button with MatBadge, panel on
+              CdkConnectedOverlay; NotificationPanel — groups, Mark as read,
+              Mark all as read, settings (MatSlideToggle, MatSelect);
+              NotificationToasts — toast rules (9.5), MatSnackBar queue;
+              notification-text.ts — summary and labels
+shared/ui/  EmptyState — the four empty states (9.6), configurable heading
+              level (h1 on a page without its own h1)
+            ConfirmDialog — delete confirmation on MatDialog, openConfirmDialog()
 ```
 
-### 3.2. Потоки данных
+### 3.2. Data flows
 
-- **Вход.** `provideAppInitializer` вызывает `AuthService.loadMe()` до первой навигации. Guard'ы читают сигнал `user` (6, 9.1).
-- **Маршруты.** Все экраны грузятся лениво (`loadComponent`): с F2 начальный бандл иначе превышал бюджет сборки (500 кБ).
-- **Списки.** `ListsStore` — единственный источник списков. Его читают боковая панель, `HomePage`, `TaskListPage`, а также `TaskItem` и `TaskDialog` в «All tasks», где название списка ищется по `listId`.
-- **URL API — только из числовых id.** `TaskListPage` и остальные экраны строят адреса запросов (`/api/lists/${id}/tasks` и т. п.) из числового `id` списка из `ListsStore` или проверенного параметра (`/^[1-9]\d*$/`), а не из сырого параметра маршрута: Angular декодирует `%2F`, и ссылка вида `/lists/..%2Fsample-data` увела бы запрос с cookie пользователя на другой путь API (замечание `security-reviewer` в F2).
-- **Задачи.** `TaskListPage` получает `listId` (его нет в «All tasks») и фильтры из маршрута и query-параметров и загружает задачи при каждом изменении. Источник фильтров — адрес: `TaskFilters` сообщает новые фильтры, страница пишет их в query-параметры (`replaceUrl`), запрос строится из разобранных inputs. Пока грузится выдача по новым фильтрам, видна прежняя выдача того же списка (`visibleTasks`): `httpResource` при смене параметров сбрасывает значение. После создания, изменения или удаления задачи перезагружает задачи и `ListsStore`, чтобы обновились счётчики в боковой панели.
-- **Уведомления.** `NotificationsSocket` подключается, когда появился пользователь, и отключается при выходе. Колокольчик и панель читают сигнал `notifications`, `NotificationToasts` сравнивает новый набор с уже показанными id.
-- **Ошибки.** Запросы диалогов помечаются `INLINE_VALIDATION_ERRORS` (`core/http-context.ts`): на 400 с `details` interceptor не показывает toast, а диалог ставит ошибки у полей через `applyServerErrors()` (`core/form-errors.ts`). Тексты ошибок — `computed` от `control.events`: события приходят и при вводе, и при `setErrors` с ошибкой сервера (9.3, 9.6).
+- **Sign-in.** `provideAppInitializer` calls `AuthService.loadMe()` before the first navigation. The guards read the `user` signal (6, 9.1).
+- **Routes.** All screens are loaded lazily (`loadComponent`): from F2 on, the initial bundle otherwise went over the build budget (500 kB).
+- **Lists.** `ListsStore` is the only source of lists. The sidebar, `HomePage`, `TaskListPage`, and `TaskItem` and `TaskDialog` in "All tasks" (where the list name is looked up by `listId`) read it.
+- **API URLs only from numeric ids.** `TaskListPage` and the other screens build request URLs (`/api/lists/${id}/tasks` and so on) from the numeric list `id` in `ListsStore` or a checked parameter (`/^[1-9]\d*$/`), never from the raw route parameter: Angular decodes `%2F`, and a link like `/lists/..%2Fsample-data` would send a request with the user's cookie to another API path (`security-reviewer` finding in F2).
+- **Tasks.** `TaskListPage` gets `listId` (absent in "All tasks") and the filters from the route and query parameters and loads the tasks on every change. The address is the source of the filters: `TaskFilters` reports new filters, the page writes them to the query parameters (`replaceUrl`), and the request is built from the parsed inputs. While results for new filters load, the previous results of the same list stay visible (`visibleTasks`): `httpResource` resets its value when the parameters change. After a task is created, changed or deleted, the page reloads the tasks and `ListsStore` so the sidebar counters update.
+- **Notifications.** `NotificationsSocket` connects when a user appears and disconnects on sign-out. The bell and the panel read the `notifications` signal; `NotificationToasts` compares a new set with the ids already shown.
+- **Errors.** Dialog requests are marked with `INLINE_VALIDATION_ERRORS` (`core/http-context.ts`): on a 400 with `details` the interceptor shows no toast, and the dialog sets the errors on its fields with `applyServerErrors()` (`core/form-errors.ts`). Error texts are a `computed` of `control.events`: events arrive both on input and on `setErrors` with a server error (9.3, 9.6).
 
 ---
 
 ## 4. `shared/`
 
-Только типы, без кода:
+Types only, no code:
 
-- ответы API: пользователь, список, задача, ошибка 7.2;
+- API responses: user, list, task, error 7.2;
 - `TaskStatus`, `TaskPriority`, `DueFilter`, `NotificationType`;
-- сообщения WebSocket: `ClientMessage` (`subscribe`, `ack`) и `ServerMessage` (`notifications`, `subscribed`, `error`).
+- WebSocket messages: `ClientMessage` (`subscribe`, `ack`) and `ServerMessage` (`notifications`, `subscribed`, `error`).
 
-Массивы допустимых значений для `@IsIn` и выпадающих списков лежат в бэкенде и во фронтенде. Их соответствие типам проверяет компилятор через `satisfies readonly TaskStatus[]`.
+The arrays of allowed values for `@IsIn` and the select options live in the backend and the frontend. The compiler checks that they match the types through `satisfies readonly TaskStatus[]`.
 
 ---
 
-## 5. Проверено в F0
+## 5. Verified in F0
 
-- **Prisma 7.10.** Подтвердилось с поправками:
-  - конфиг называется `prisma7.config.ts` — Prisma 7.10 ищет его первым, `prisma.config.ts` считается старым именем;
-  - адаптер обязателен: `PrismaService` создаёт `PrismaBetterSqlite3({ url })`;
-  - `.env` сам не загружается — конфиг начинается с `import 'dotenv/config'`; переменные окружения важнее `.env`;
-  - `migrate dev` не запускает `generate` — `npm run db:migrate` = `migrate deploy` + `generate`, а `postinstall` бэкенда тоже вызывает `generate`;
-  - генератор `prisma-client` пишет клиент в `backend/src/generated/prisma` (в `.gitignore`);
-  - `file:./dev.db` у CLI и у приложения указывает на один файл в `backend/`: оба запускаются из этой папки.
-- **Тест-раннер — Vitest** (ESM-шаблон Nest 12), версия 5.1 в обеих частях: на Vitest 4.1 из шаблона npm 10 падает.
-  - Файлы e2e идут по очереди через `fileParallelism: false` в `vitest.config.e2e.ts`.
-  - Тестовая база `test.db` пересоздаётся в `globalSetup`, переменные тестов задаются в `test.env` и важнее `.env`.
-  - Фейковые таймеры — `vi.useFakeTimers()`. `nock` перехватывает модули `http`/`https` Node — проверено в F1: обмен кода и профиль у Google и GitHub подменяются без дополнительной настройки. Библиотека `oauth` передаёт токен Google в query-параметре `access_token`, а GitHub — в заголовке `Authorization`.
-  - Тестам F2–F5 вход не нужен: `createSession(app)` из `test/helpers/session.ts` создаёт пользователя и cookie сессии, `createTestApp()` из `test/helpers/app.ts` собирает приложение как `main.ts`.
-- **Проверено в F2:** `better-sqlite3` включает внешние ключи SQLite по умолчанию (`PRAGMA foreign_keys` = 1), поэтому `onDelete: Cascade` работает и через адаптер Prisma: удаление пользователя удаляет его списки. На это опирается каскад задач в F3.
-- **Другое, что пригодится дальше:**
-  - `ng serve` берёт `PORT` из окружения поверх любых настроек порта — переменную не задавать в окружении (README);
-  - `shared/` подключается как пакет только с условием `types`: `nest build` его не собирает и за `rootDir` не выходит;
-  - npm 10 иногда не пересчитывает версию, уже записанную в lock-файле (`invalid` в `npm ls`), — помогает `npm update <пакет>` или удаление устаревших записей из lock и повторный `npm install`.
+- **Prisma 7.10.** Confirmed, with corrections:
+  - the config is named `prisma7.config.ts`: Prisma 7.10 looks for it first and treats `prisma.config.ts` as the old name;
+  - the adapter is required: `PrismaService` creates `PrismaBetterSqlite3({ url })`;
+  - `.env` is not loaded by itself, so the config starts with `import 'dotenv/config'`; environment variables take priority over `.env`;
+  - `migrate dev` does not run `generate`: `npm run db:migrate` is `migrate deploy` + `generate`, and the backend's `postinstall` also runs `generate`;
+  - the `prisma-client` generator writes the client to `backend/src/generated/prisma` (git-ignored);
+  - `file:./dev.db` points to the same file in `backend/` for the CLI and the app: both run from that folder.
+- **Test runner: Vitest** (the Nest 12 ESM template), version 5.1 in both apps: with Vitest 4.1 from the template npm 10 fails.
+  - E2e files run one by one through `fileParallelism: false` in `vitest.config.e2e.ts`.
+  - The test database `test.db` is recreated in `globalSetup`; test variables are set in `test.env` and take priority over `.env`.
+  - Fake timers: `vi.useFakeTimers()`. `nock` intercepts Node's `http`/`https` modules, verified in F1: the code exchange and the profile of Google and GitHub are replaced without extra setup. The `oauth` library sends Google's token in the `access_token` query parameter and GitHub's in the `Authorization` header.
+  - Tests of F2–F5 need no sign-in: `createSession(app)` from `test/helpers/session.ts` creates a user and a session cookie, and `createTestApp()` from `test/helpers/app.ts` builds the app like `main.ts`.
+- **Verified in F2:** `better-sqlite3` turns SQLite foreign keys on by default (`PRAGMA foreign_keys` = 1), so `onDelete: Cascade` works through the Prisma adapter too: deleting a user deletes their lists. The task cascade in F3 relies on this.
+- **Other things that will be useful later:**
+  - `ng serve` takes `PORT` from the environment over any port setting, so do not set the variable in the environment (README);
+  - `shared/` is linked as a package with only the `types` condition: `nest build` does not build it and does not go beyond `rootDir`;
+  - npm 10 sometimes does not recompute a version already recorded in the lock file (`invalid` in `npm ls`); `npm update <package>` or removing the stale entries from the lock and running `npm install` again helps.

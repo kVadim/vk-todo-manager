@@ -8,10 +8,6 @@ import type { Task, TaskStatus } from '@vk-todo/shared';
 import { formatDueDate } from '../../../core/dates';
 import { PRIORITY_LABELS, STATUS_OPTIONS } from '../task-options';
 
-// Строка задачи (spec 9.3): название, приоритет, срок (просроченный
-// выделен), в «All tasks» — название списка, быстрая смена статуса, Edit и
-// Delete. Сама ничего не сохраняет —
-// сообщает странице через outputs.
 @Component({
   imports: [
     MatChip,
@@ -28,9 +24,7 @@ import { PRIORITY_LABELS, STATUS_OPTIONS } from '../task-options';
 })
 export class TaskItem {
   readonly task = input.required<Task>();
-  // Сегодняшняя дата YYYY-MM-DD: от неё считается просрочка.
   readonly today = input.required<string>();
-  // Название списка задачи — только в «All tasks»; null — не показывать.
   readonly listName = input<string | null>(null);
 
   readonly statusChange = output<TaskStatus>();
@@ -42,7 +36,6 @@ export class TaskItem {
   readonly isDone: Signal<boolean> = computed(
     () => this.task().status === 'DONE',
   );
-  // Просрочена: срок раньше сегодняшнего и задача не выполнена (spec 7.4).
   readonly isOverdue: Signal<boolean> = computed(() => {
     const dueDate = this.task().dueDate;
 

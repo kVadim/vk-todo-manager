@@ -1,8 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { LoginPage } from './login-page';
 
-// Шаблон страницы входа (spec 6, 9.1): ссылки на провайдеров и сообщение
-// об ошибке только при ?error=oauth_failed.
 describe('LoginPage', () => {
   let fixture: ComponentFixture<LoginPage>;
   let element: HTMLElement;

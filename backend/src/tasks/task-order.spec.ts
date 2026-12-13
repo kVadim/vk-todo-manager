@@ -18,7 +18,6 @@ const makeTask = (overrides: Partial<Task> = {}): Task => ({
   ...overrides,
 });
 
-// Порядок задач списка (spec 7.4): не DONE, срок, приоритет, создание, id.
 describe('compareTasks', () => {
   it('puts DONE tasks after open ones even with an earlier due date', () => {
     const done = makeTask({ status: 'DONE', dueDate: '2026-01-01' });

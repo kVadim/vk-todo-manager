@@ -14,7 +14,6 @@ const errorsFor = async (value: unknown): Promise<string[]> => {
   return errors.flatMap((error) => Object.values(error.constraints ?? {}));
 };
 
-// Длина по String.length, как у Validators.maxLength на фронтенде (spec 5).
 describe('MaxTextLength', () => {
   it('accepts a string up to the limit', () => {
     expect(isWithinLength('', 4)).toBe(true);

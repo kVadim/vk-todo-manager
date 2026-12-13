@@ -3,8 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import type { TaskQuery } from '@vk-todo/shared';
 import { TaskFilters } from './task-filters';
 
-// Панель поиска и фильтров (spec 9.4): поиск уходит через 300 мс после
-// последнего ввода, выбор фильтра — сразу и вместе с набранным поиском.
 describe('TaskFilters', () => {
   let fixture: ComponentFixture<TaskFilters>;
   let emitted: TaskQuery[];

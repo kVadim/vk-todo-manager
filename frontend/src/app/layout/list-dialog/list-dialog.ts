@@ -29,16 +29,12 @@ import { firstValueFrom } from 'rxjs';
 import { applyServerErrors, errorText } from '../../core/form-errors';
 import { ListsStore } from '../../core/lists.store';
 
-// Название списка — от 1 до 100 символов после обрезки пробелов (spec 5).
 const NAME_MAX_LENGTH = 100;
 
 export interface ListDialogData {
-  // Есть — переименование этого списка, нет — создание нового.
   list?: TaskList;
 }
 
-// Обязательное поле с пределом длины — после обрезки пробелов, как на
-// сервере: «   » — пустое имя.
 const listNameValidator: ValidatorFn = (control) => {
   const length = String(control.value).trim().length;
 
@@ -51,9 +47,6 @@ const listNameValidator: ValidatorFn = (control) => {
     : null;
 };
 
-// Диалог New list и Rename (spec 9.2). Сам сохраняет через ListsStore и
-// закрывается с сохранённым списком; при ошибке остаётся открытым (toast
-// показывает interceptor).
 @Component({
   imports: [
     MatButton,
@@ -86,15 +79,8 @@ export class ListDialog {
     }),
   });
   readonly saving = signal(false);
-  // Ошибка сервера без поля в форме — над кнопками.
   readonly formError = signal<string | null>(null);
 
-  // Приложение без Zone.js: события поля как сигнал, чтобы текст ошибки
-  // пересчитывался. Именно events: они приходят и при вводе, и при
-  // setErrors с ошибкой сервера, а каждое событие — новый объект. Сигнал
-  // значения или статуса не изменился бы, когда одна ошибка сменяет другую
-  // при том же статусе INVALID. Показывать ли ошибку, решает MatFormField:
-  // после ухода с поля или попытки сохранить.
   private readonly nameEvents = toSignal(this.form.controls.name.events, {
     initialValue: null,
   });
@@ -107,7 +93,6 @@ export class ListDialog {
     });
   });
 
-  // Сохраняет и закрывает диалог. Пока запрос идёт, Save недоступна.
   async save(): Promise<void> {
     if (this.form.invalid || this.saving()) {
       return;
@@ -123,16 +108,12 @@ export class ListDialog {
         : await this.store.create(name);
       this.dialogRef.close(list);
     } catch (error) {
-      // 400 — у поля (toast для него interceptor не показывает), остальное —
-      // toast от interceptor'а; диалог остаётся открытым.
       this.formError.set(applyServerErrors(this.form, error));
       this.saving.set(false);
     }
   }
 }
 
-// Открывает диалог: без списка — создание, со списком — переименование.
-// Возвращает сохранённый список или undefined, если диалог закрыли.
 export function openListDialog(
   dialog: MatDialog,
   list?: TaskList,

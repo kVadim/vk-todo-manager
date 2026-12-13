@@ -1,7 +1,6 @@
 <main class="login-page">
   <mat-card class="login-page__card" appearance="outlined">
     <mat-card-content class="login-page__content">
-      <!-- mat-icon сам ставит aria-hidden="true": иконка декоративная -->
       <mat-icon class="login-page__logo">checklist</mat-icon>
       <h1 class="login-page__title">To-Do Manager</h1>
       <p class="login-page__subtitle">Sign in to plan your tasks</p>
@@ -13,8 +12,6 @@
         </p>
       }
 
-      <!-- Обычные ссылки, не routerLink: браузер уходит на бэкенд целиком,
-           а тот перенаправляет к провайдеру (spec 6, пункт 1). -->
       <div class="login-page__actions">
         <a matButton="outlined" href="/api/auth/google">
           Continue with Google

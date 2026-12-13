@@ -12,8 +12,6 @@ const WORK: TaskList = { id: 1, name: 'Work', taskCount: 0, openTaskCount: 0 };
 const HOME: TaskList = { id: 2, name: 'Home', taskCount: 0, openTaskCount: 0 };
 const SERVER_ERROR = { status: 500, statusText: 'Server Error' };
 
-// Хранилище списков (F2, 4): состояние меняется только после ответа
-// сервера, ошибка оставляет его как было, reset игнорирует поздний ответ.
 describe('ListsStore', () => {
   let store: ListsStore;
   let http: HttpTestingController;

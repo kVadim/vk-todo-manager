@@ -12,8 +12,6 @@ const UNAUTHORIZED = {
   message: 'Authentication required',
 };
 
-// Сессия: GET /me, атрибуты cookie, выход и отсутствие тестового входа
-// при AUTH_TEST_LOGIN=false (spec 6, 7.1).
 describe('Session (e2e)', () => {
   let app: INestApplication;
   let jwt: JwtService;
@@ -136,7 +134,6 @@ describe('Session (e2e)', () => {
     });
 
     it('returns 401 for a token issued before the user was created', async () => {
-      // Cookie из прошлой базы: тот же id теперь у другого пользователя.
       const { user } = await createSession(app);
       const createdAt = Math.floor(user.createdAt.getTime() / 1000);
       const token = await jwt.signAsync({
@@ -152,7 +149,6 @@ describe('Session (e2e)', () => {
     });
 
     it('does not accept an OAuth state token as a session', async () => {
-      // JWT состояния подписан тем же секретом, но в нём нет sub.
       const token = await jwt.signAsync(
         { provider: 'github', state: 'abc' },
         { expiresIn: 600 },
@@ -166,7 +162,6 @@ describe('Session (e2e)', () => {
 
   describe('session cookie', () => {
     it('is HttpOnly, SameSite=Lax, Path=/, valid for 7 days and not Secure outside production', async () => {
-      // Cookie ставит настоящий callback; GitHub подменён nock.
       const id = Math.floor(Math.random() * 1_000_000_000) + 1;
       const start = await request(app.getHttpServer()).get('/api/auth/github');
       const state = new URL(start.headers.location!).searchParams.get('state');
@@ -230,8 +225,6 @@ describe('Session (e2e)', () => {
       expect(response.body).toEqual(UNAUTHORIZED);
     });
 
-    // Проверка Origin у изменяющих запросов (spec 7.1): свой адрес
-    // проходит, чужой — 403, даже с действующей cookie.
     it('accepts a request from the frontend origin', async () => {
       const { cookie } = await createSession(app);
 

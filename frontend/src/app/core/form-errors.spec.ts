@@ -16,8 +16,6 @@ function validationError(
   });
 }
 
-// Ошибки сервера у полей формы (spec 9.3): у отключённого поля ошибку никто
-// не увидит, поэтому она уходит в общий текст.
 describe('applyServerErrors', () => {
   it('puts a server error on an enabled field', () => {
     const form = new FormGroup({ title: new FormControl('') });

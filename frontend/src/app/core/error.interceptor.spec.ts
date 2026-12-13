@@ -16,8 +16,6 @@ import { AuthService } from './auth.service';
 import { errorInterceptor } from './error.interceptor';
 import { inlineValidationErrors, skipErrorHandling } from './http-context';
 
-// Общая обработка ошибок HTTP (spec 9.6): 401 -> /login, остальное -> toast;
-// ошибка всегда уходит вызывающему коду.
 describe('errorInterceptor', () => {
   const auth = { clear: vi.fn<AuthService['clear']>() };
   const snackBar = { open: vi.fn<MatSnackBar['open']>() };
@@ -125,7 +123,6 @@ describe('errorInterceptor', () => {
   };
 
   it('shows no toast for a marked request with a 400 with details', () => {
-    // Такие ошибки форма показывает у полей.
     const errors = fail(validationError, 400, inlineValidationErrors());
 
     expect(snackBar.open).not.toHaveBeenCalled();

@@ -13,12 +13,9 @@ import { firstValueFrom } from 'rxjs';
 export interface ConfirmDialogData {
   title: string;
   message: string;
-  // Текст кнопки подтверждения, например Delete.
   confirmLabel: string;
 }
 
-// Подтверждение опасного действия (spec 9.3): в Material готового диалога
-// нет. Возвращает true только при нажатии кнопки подтверждения.
 @Component({
   imports: [
     MatButton,
@@ -35,8 +32,6 @@ export class ConfirmDialog {
   readonly data = inject<ConfirmDialogData>(MAT_DIALOG_DATA);
 }
 
-// Открывает диалог и ждёт ответа. Закрытие по Escape или клику мимо —
-// тоже «нет».
 export async function openConfirmDialog(
   dialog: MatDialog,
   data: ConfirmDialogData,

@@ -1,10 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/configure-app.js';
 
-// Создаёт приложение так же, как main.ts: AppModule и configureApp().
-// Необязательный customize позволяет подменить провайдеры (например, Clock).
 export async function createTestApp(
   customize?: (builder: TestingModuleBuilder) => TestingModuleBuilder,
 ): Promise<INestApplication> {
@@ -13,7 +12,7 @@ export async function createTestApp(
   });
   const moduleRef = await (customize ? customize(builder) : builder).compile();
 
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication<NestExpressApplication>();
   configureApp(app);
   await app.init();
 

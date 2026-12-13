@@ -9,8 +9,6 @@ const nested = (levels: number): unknown => {
   return value;
 };
 
-// Глубина тела запроса до преобразования в DTO (защита от переполнения
-// стека в class-transformer).
 describe('isDeeperThan', () => {
   it('treats primitives and null as depth zero', () => {
     expect(isDeeperThan('x', 0)).toBe(false);

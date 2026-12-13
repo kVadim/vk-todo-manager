@@ -1,43 +1,43 @@
-# F5 — уведомления по WebSocket
+# F5 — WebSocket notifications
 
-План фичи F5 из spec 13. Разделы spec:
+Plan of feature F5 from spec 13. Spec sections:
 
-- 5 — `NotificationAck`, настройки уведомлений в `User`;
-- 8 — WebSocket: подключение, правила, когда сервер шлёт набор, сообщения;
-- 9.2 — индикатор соединения и колокольчик в шапке;
-- 9.5 — панель уведомлений, настройки, toast;
-- 10.1 — обязательные тесты WebSocket, в том числе изоляция пользователей.
+- 5: `NotificationAck`, notification settings in `User`;
+- 8: WebSocket: connection, rules, when the server sends the set, messages;
+- 9.2: the connection indicator and the bell in the header;
+- 9.5: the notification panel, settings, toasts;
+- 10.1: the required WebSocket tests, user isolation included.
 
-Требования: 2.5 (уведомления сервер → клиент, сообщения клиент → сервер, правила расписания), 3 (интерфейс уведомлений виден при подключении), 4 (авторизация WebSocket), 6 (тест уведомлений), 7 (README: форматы сообщений и правила). Архитектура: [00-architecture.md](00-architecture.md), 2.1–2.5, 3.1–3.2, 4.
+Requirements: 2.5 (server → client notifications, client → server messages, scheduling rules), 3 (the notification UI is visible when connected), 4 (WebSocket authorization), 6 (notification test), 7 (README: message formats and rules). Architecture: [00-architecture.md](00-architecture.md), 2.1–2.5, 3.1–3.2, 4.
 
 ---
 
-## 1. Объём
+## 1. Scope
 
-**Входит**
+**In scope**
 
-- Модель `NotificationAck` и настройки `notifyOverdue`, `notifyDueSoon`, `notifyIntervalSec` в `User` — одна миграция.
-- Gateway `/ws`: проверка `Origin` и cookie (код `4401`), набор уведомлений при подключении, по таймеру, после `subscribe` и `ack`; сообщение `error` на некорректные сообщения.
-- Типы всех сообщений WebSocket в `shared/`.
-- Фронтенд:
-  - сервис соединения с переподключением 1, 2, 4 … 30 с и переходом на `/login` при `4401`;
-  - индикатор соединения в шапке;
-  - колокольчик со счётчиком и панель на CDK Overlay: группы Overdue и Due soon, Mark as read, Mark all as read, переход к списку, настройки типов и интервала;
-  - toast по правилам spec 9.5.
-- Тесты, README.
+- The `NotificationAck` model and the `notifyOverdue`, `notifyDueSoon`, `notifyIntervalSec` settings in `User`, in one migration.
+- The `/ws` gateway: `Origin` and cookie check (code `4401`), the notification set on connect, by the timer, after `subscribe` and `ack`; an `error` message for invalid messages.
+- Types of all WebSocket messages in `shared/`.
+- Frontend:
+  - a connection service with reconnects after 1, 2, 4 … 30 s and a redirect to `/login` on `4401`;
+  - a connection indicator in the header;
+  - a bell with a counter and a panel on CDK Overlay: Overdue and Due soon groups, Mark as read, Mark all as read, going to the list, type and interval settings;
+  - toasts per the rules of spec 9.5.
+- Tests, README.
 
-**Не входит**
+**Out of scope**
 
-| Что | Когда |
+| What | When |
 |---|---|
-| Пересчёт уведомлений сразу после изменения задачи | Не планируется: `TasksModule` не знает о WebSocket, набор обновляется по таймеру (архитектура 2.2) |
-| Шапка и панель на узком экране | F6 |
+| Recomputing notifications right after a task changes | Not planned: `TasksModule` knows nothing about the WebSocket, and the set is updated by the timer (architecture 2.2) |
+| The header and the panel on a narrow screen | F6 |
 
 ---
 
-## 2. База данных
+## 2. Database
 
-Миграция `npx prisma migrate dev --name add_notifications`:
+The migration `npx prisma migrate dev --name add_notifications`:
 
 ```prisma
 model User {
@@ -60,67 +60,67 @@ model NotificationAck {
   user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   taskId  Int
   task    Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  // overdue или due_soon
+  // overdue or due_soon
   type    String
-  // Срок задачи на момент прочтения: новый срок — новое уведомление.
+  // The task's due date when it was read: a new due date is a new notification.
   dueDate String
 
   @@unique([userId, taskId, type, dueDate])
 }
 ```
 
-- Существующие пользователи получают значения по умолчанию из миграции.
-- Удаление задачи или пользователя удаляет их прочтения (каскад).
-- Комментарий в `schema.prisma` о том, что настройки «добавятся в F5», убирается.
+- Existing users get the defaults from the migration.
+- Deleting a task or a user deletes their acknowledgements (cascade).
+- The comment in `schema.prisma` saying the settings "will be added in F5" is removed.
 
 ---
 
-## 3. Бэкенд
+## 3. Backend
 
-### 3.1. Файлы
+### 3.1. Files
 
 ```
 src/notifications/
-  notifications.module.ts      импортирует AuthModule (SessionService), UsersModule
+  notifications.module.ts      imports AuthModule (SessionService), UsersModule
   notifications.service.ts     findForUser(userId), ack(userId, ids)
-  notification-rules.ts        toNotifications(tasks, today, types) — правила 8.2, чистая функция
-  notifications.gateway.ts     соединения /ws, таймеры, subscribe и ack
-  ws-messages.ts               разбор и проверка сообщений клиента (DTO class-validator)
-  session-cookie.ts            значение todo_session из заголовка Cookie запроса на подключение
+  notification-rules.ts        toNotifications(tasks, today, types) — the 8.2 rules, a pure function
+  notifications.gateway.ts     /ws connections, timers, subscribe and ack
+  ws-messages.ts               parsing and validating client messages (class-validator DTOs)
+  session-cookie.ts            the todo_session value from the Cookie header of the upgrade request
 src/users/users.service.ts     + updateNotificationSettings(userId, settings)
 ```
 
-### 3.2. Правила (spec 8.2)
+### 3.2. Rules (spec 8.2)
 
-- Запрос: задачи пользователя (`where: { userId }`), не `DONE`, со сроком не позже `D + 3`, вместе с названием списка. `D` — `Clock.today()`.
-- Тип: `dueDate < D` — `overdue`, иначе `due_soon` (`D ≤ dueDate ≤ D + 3`). Задачи без срока не попадают.
-- Остаются только включённые типы и уведомления без записи в `NotificationAck`.
-- Id — `<type>:<taskId>:<dueDate>`. Порядок в наборе — по сроку, затем по `taskId`.
+- Query: the user's tasks (`where: { userId }`), not `DONE`, due no later than `D + 3`, together with the list name. `D` is `Clock.today()`.
+- Type: `dueDate < D` is `overdue`, otherwise `due_soon` (`D ≤ dueDate ≤ D + 3`). Tasks without a due date are not included.
+- Only enabled types and notifications without a `NotificationAck` record remain.
+- The id is `<type>:<taskId>:<dueDate>`. The order in the set is by due date, then by `taskId`.
 
 ### 3.3. Gateway
 
-`@WebSocketGateway({ path: '/ws' })` на `WsAdapter`, который уже подключён в `configureApp()`. Глобальный префикс `/api` на него не действует.
+`@WebSocketGateway({ path: '/ws' })` on `WsAdapter`, which is already set up in `configureApp()`. The global `/api` prefix does not apply to it.
 
-- **Подключение** (`handleConnection(client, request)`):
-  1. `Origin` запроса равен origin из `FRONTEND_URL`, иначе `close(4401)`;
-  2. cookie `todo_session` из заголовка `Cookie` проверяет `SessionService.authenticate()` — та же проверка, что у HTTP-guard'а; нет пользователя — `close(4401)`. `cookie-parser` на запрос подключения не действует, поэтому cookie разбирает `session-cookie.ts`;
-  3. соединение регистрируется в словаре «`userId` → соединения», сервер отправляет `subscribed` с текущими настройками, затем `notifications` с `reason: "connect"` (даже пустой) и запускает таймер.
-- **Сообщения клиента обрабатываются вручную**, без `@SubscribeMessage`: обработчик `message` вешается на сокет только после успешной проверки при подключении.
-  - Так глобальные `JwtAuthGuard` и `ApiExceptionFilter`, рассчитанные на HTTP, на WebSocket не действуют и не меняются. Замечание архитектуры 2.5 о guard'е для `ws` снимается.
-  - Сообщение до проверки обработать нельзя: обработчика ещё нет.
-  - Битый JSON, неизвестное `event`, неверные `data` и слишком глубокое сообщение — `error` с `code: "INVALID_MESSAGE"`, соединение остаётся открытым.
-  - Каждый обработчик сам ловит свои ошибки, в том числе асинхронные: исключение в обработчике сокета уронило бы процесс. Неожиданная ошибка — в лог и `error` с общим текстом.
-  - `maxPayload` сервера — 16 КБ (по умолчанию у `ws` — 100 МБ). Проверить при реализации, что `WsAdapter` передаёт опцию в `WebSocketServer`.
-    - Факт (2026-12-13): `WsAdapter` из `@nestjs/platform-ws` 12.6 передаёт опции gateway в `WebSocketServer` и сам ставит предел 1 МБ; у нас 16 КБ, сообщение больше закрывает соединение с кодом `1009` (проверено запуском). Тик всех соединений — публичный `tickAll()`.
-- **`subscribe`** `{ types, intervalSec }`: `types` — подмножество `overdue`, `due_soon` без повторов, `intervalSec` — 30, 60 или 300. Настройки сохраняются в `User`; во всех соединениях пользователя — перезапуск таймера, `subscribed` и набор с `reason: "subscribe"`.
-- **`ack`** `{ ids }`: массив строк, не больше 1000. Из `ids` остаются только id текущего набора пользователя; запись `NotificationAck` строится из найденного уведомления, а не из строки клиента. Затем набор с `reason: "ack"` уходит во **все** соединения пользователя: в других вкладках счётчик тоже обновится.
-- **Таймер:** у каждого соединения свой `setInterval(notifyIntervalSec)`. Тик пересчитывает набор и отправляет его с `reason: "interval"`, только если набор id изменился с прошлой отправки в это соединение. Тик — отдельный метод (spec 10.3).
-- **Отключение:** таймер останавливается, соединение убирается из словаря.
+- **Connect** (`handleConnection(client, request)`):
+  1. the request `Origin` must equal the origin of `FRONTEND_URL`, otherwise `close(4401)`;
+  2. the `todo_session` cookie from the `Cookie` header is checked by `SessionService.authenticate()`, the same check as in the HTTP guard; no user means `close(4401)`. `cookie-parser` does not run on the upgrade request, so `session-cookie.ts` parses the cookie;
+  3. the connection is registered in the map "`userId` → connections", the server sends `subscribed` with the current settings, then `notifications` with `reason: "connect"` (even if empty), and starts the timer.
+- **Client messages are handled by hand**, without `@SubscribeMessage`: the `message` handler is attached to the socket only after the connection check succeeds.
+  - This way the global `JwtAuthGuard` and `ApiExceptionFilter`, built for HTTP, do not apply to the WebSocket and do not change. The architecture 2.5 note about a guard for `ws` is dropped.
+  - A message cannot be handled before the check: there is no handler yet.
+  - Broken JSON, an unknown `event`, invalid `data` and a message nested too deep give `error` with `code: "INVALID_MESSAGE"`, and the connection stays open.
+  - Each handler catches its own errors, async ones included: an exception in a socket handler would crash the process. An unexpected error goes to the log and an `error` with a generic text.
+  - The server `maxPayload` is 16 KB (the `ws` default is 100 MB). Check during implementation that `WsAdapter` passes the option to `WebSocketServer`.
+    - Actual (2026-12-13): `WsAdapter` from `@nestjs/platform-ws` 12.6 passes the gateway options to `WebSocketServer` and sets a 1 MB limit itself; ours is 16 KB, and a larger message closes the connection with code `1009` (checked by running). The tick of all connections is the public `tickAll()`.
+- **`subscribe`** `{ types, intervalSec }`: `types` is a subset of `overdue`, `due_soon` without repeats, `intervalSec` is 30, 60 or 300. The settings are saved in `User`; in every connection of the user the timer restarts, and `subscribed` and the set with `reason: "subscribe"` are sent.
+- **`ack`** `{ ids }`: an array of strings, at most 1000. Only ids of the user's current set are kept from `ids`; the `NotificationAck` record is built from the found notification, not from the client's string. Then the set with `reason: "ack"` goes to **every** connection of the user, so the counter updates in other tabs too.
+- **Timer:** each connection has its own `setInterval(notifyIntervalSec)`. A tick recomputes the set and sends it with `reason: "interval"` only if the set of ids changed since the last send to that connection. The tick is a separate method (spec 10.3).
+- **Disconnect:** the timer stops, the connection is removed from the map.
 
-### 3.4. Зависимости
+### 3.4. Dependencies
 
-- `ws` и `@types/ws` — в `devDependencies` бэкенда: тесты подключаются клиентом `ws`, gateway берёт из `@types/ws` тип сокета. Сам `ws` уже стоит как зависимость `@nestjs/platform-ws`. Установка — `npm install -D ws@8 @types/ws -w backend`, она требует вашего подтверждения.
-- Новых переменных окружения нет.
+- `ws` and `@types/ws` go to the backend `devDependencies`: the tests connect with a `ws` client, and the gateway takes the socket type from `@types/ws`. `ws` itself is already installed as a dependency of `@nestjs/platform-ws`. Installing with `npm install -D ws@8 @types/ws -w backend` needs your confirmation.
+- No new environment variables.
 
 ---
 
@@ -158,145 +158,144 @@ export type ClientMessage =
 
 ---
 
-## 5. Фронтенд
+## 5. Frontend
 
-### 5.1. Файлы
+### 5.1. Files
 
 ```
-core/notifications-socket.ts       NotificationsSocket — соединение, переподключение, сигналы
+core/notifications-socket.ts       NotificationsSocket — connection, reconnects, signals
 features/notifications/
-  notification-text.ts             сводка «2 overdue, 3 due soon», подписи
-  notification-toasts.ts           NotificationToasts — правила toast 9.5, очередь MatSnackBar
-  notification-bell/               кнопка с MatBadge, панель на CdkConnectedOverlay
-  notification-panel/              группы, Mark as read, Mark all as read, настройки
+  notification-text.ts             the "2 overdue, 3 due soon" summary, labels
+  notification-toasts.ts           NotificationToasts — the 9.5 toast rules, MatSnackBar queue
+  notification-bell/               button with MatBadge, panel on CdkConnectedOverlay
+  notification-panel/              groups, Mark as read, Mark all as read, settings
 layout/connection-status/          ConnectionStatus — Live / Reconnecting…
-layout/shell/                      шапка: индикатор и колокольчик перед меню пользователя;
-                                   подключение при создании, отключение при уничтожении
+layout/shell/                      header: indicator and bell before the user menu;
+                                   connects when created, disconnects when destroyed
 ```
 
-Отдельного компонента `AppHeader` нет: шапка из трёх элементов остаётся в `Shell` (архитектура 3.1 обновляется).
+There is no separate `AppHeader` component: the three-item header stays in `Shell` (architecture 3.1 is updated).
 
 ### 5.2. `NotificationsSocket`
 
-- Сигналы: `status` (`connecting` | `live` | `reconnecting`), `notifications` (текущий набор), `settings` (из `subscribed`, до него `null`). Наборы с `reason` для toast — через `Observable` или колбэк, чтобы `NotificationToasts` видел каждый набор, даже одинаковый.
-- `connect()` вызывает `Shell` при создании, `disconnect()` — при уничтожении (выход, 401, `4401`). Адрес — `ws(s)://<host>/ws` текущей страницы: при разработке его проксирует dev-сервер.
-- При обрыве — переподключение через 1, 2, 4 … 30 с; после успешного подключения задержка сбрасывается. После `disconnect()` переподключения нет.
-- Закрытие с кодом `4401` — `AuthService.clear()` и переход на `/login`, как при 401 в interceptor.
-- `subscribe(settings)` и `ack(ids)` отправляют сообщения, только когда соединение открыто. Панель ждёт новый набор от сервера и сама список не меняет.
+- Signals: `status` (`connecting` | `live` | `reconnecting`), `notifications` (the current set), `settings` (from `subscribed`, `null` before it). Sets with their `reason` for toasts go through an `Observable` or a callback, so `NotificationToasts` sees every set, even an identical one.
+- `Shell` calls `connect()` when created and `disconnect()` when destroyed (sign-out, 401, `4401`). The URL is `ws(s)://<host>/ws` of the current page: in development the dev server proxies it.
+- On a drop, reconnect after 1, 2, 4 … 30 s; after a successful connection the delay resets. After `disconnect()` there is no reconnect.
+- A close with code `4401` calls `AuthService.clear()` and goes to `/login`, like a 401 in the interceptor.
+- `subscribe(settings)` and `ack(ids)` send messages only while the connection is open. The panel waits for a new set from the server and does not change the list itself.
 
-### 5.3. Индикатор соединения (spec 9.2)
+### 5.3. Connection indicator (spec 9.2)
 
-Текст и иконка, не только цвет: `live` — «Live», `reconnecting` — «Reconnecting…», до первого подключения — «Connecting…». Обновления — для экранного диктора через `aria-live="polite"`.
+Text and an icon, not only color: `live` is "Live", `reconnecting` is "Reconnecting…", before the first connection "Connecting…". Updates are announced to screen readers through `aria-live="polite"`.
 
-### 5.4. Колокольчик и панель (spec 9.5)
+### 5.4. Bell and panel (spec 9.5)
 
-- Кнопка-иконка с `aria-label` и `MatBadge` с числом уведомлений; при нуле значок скрыт.
-- Панель — `CdkConnectedOverlay` под кнопкой. Закрывается кликом мимо, `Escape` и переходом к списку. Внутри — `role="dialog"` и перенос фокуса в панель.
-- **Вверху:** заголовок и «Mark all as read» (`ack` со всеми id набора).
-- **Группы Overdue и Due soon:** название задачи — ссылка на `/lists/:listId`, название списка, срок (`formatDueDate`), кнопка «Mark as read».
-- **Пусто:** «You're all caught up» (spec 9.6).
-- **Внизу — настройки:** `MatSlideToggle` для Overdue и Due soon, `MatSelect` интервала (30 s, 1 min, 5 min). Изменение отправляет `subscribe` с полным набором настроек. Пока соединения нет, настройки недоступны.
+- An icon button with `aria-label` and a `MatBadge` with the number of notifications; at zero the badge is hidden.
+- The panel is a `CdkConnectedOverlay` under the button. It closes on an outside click, `Escape` and going to a list. Inside, `role="dialog"` and focus moved into the panel.
+- **Top:** a heading and "Mark all as read" (`ack` with all ids of the set).
+- **Overdue and Due soon groups:** the task title is a link to `/lists/:listId`, then the list name, the due date (`formatDueDate`) and a "Mark as read" button.
+- **Empty:** "You're all caught up" (spec 9.6).
+- **Bottom, settings:** a `MatSlideToggle` for Overdue and Due soon, a `MatSelect` for the interval (30 s, 1 min, 5 min). A change sends `subscribe` with the full set of settings. Without a connection the settings are disabled.
 
-### 5.5. Toast (spec 9.5)
+### 5.5. Toasts (spec 9.5)
 
-- `NotificationToasts` помнит id, которые уже показывал, — до выхода из приложения.
-- **Первый набор после входа:** один сводный toast, если уведомления есть: «2 overdue, 3 due soon». Все его id считаются показанными.
-- **Следующие наборы, в том числе после переподключения:** toast на каждое уведомление с новым id — «Overdue: Pay rent», «Due soon: Buy gift, Dec 14». Не больше трёх подряд, остальные новые — одним сводным.
-- Очередь: следующий toast открывается после закрытия предыдущего. Длительность — 5 с, как у остальных toast.
+- `NotificationToasts` remembers the ids it has already shown, until sign-out.
+- **First set after sign-in:** one summary toast if there are notifications: "2 overdue, 3 due soon". All its ids count as shown.
+- **Later sets, including after a reconnect:** a toast for each notification with a new id: "Overdue: Pay rent", "Due soon: Buy gift, Dec 14". At most three in a row; the remaining new ones go into one summary.
+- Queue: the next toast opens after the previous one closes. Duration 5 s, like the other toasts.
 
 ---
 
-## 6. Тесты
+## 6. Tests
 
-**Бэкенд** (агент `test-writer`, `test/notifications.e2e-spec.ts`): приложение слушает случайный порт, клиент `ws` с cookie сессии и `Origin` = `FRONTEND_URL`, `Clock` подменён значением, которое тест может менять.
+**Backend** (the `test-writer` agent, `test/notifications.e2e-spec.ts`): the app listens on a random port, a `ws` client with a session cookie and `Origin` = `FRONTEND_URL`, `Clock` replaced with a value the test can change.
 
-- **Обязательные (spec 10.1):**
-  - при подключении приходят `overdue` и `due_soon`; задачи `DONE`, без срока и со сроком позже `D + 3` не приходят, `D + 3` приходит;
-  - периодическая проверка на фейковых таймерах (только `setInterval`/`clearInterval`, сокеты работают по-настоящему) присылает новое уведомление; без изменений повторной отправки нет;
-  - `subscribe` отключает выбранный тип, настройки сохраняются и действуют при следующем подключении;
-  - после `ack` уведомление не приходит, в том числе после переподключения;
-  - без cookie, с неверной cookie и с чужим `Origin` соединение закрывается с кодом `4401`;
-  - изоляция: уведомления A не приходят в соединение B, `ack` с id уведомления A от B ничего не меняет.
-- `subscribed` при подключении; `subscribe` во второй вкладке того же пользователя приходит в обе; набор после `ack` — во все соединения пользователя.
-- Новый срок задачи — новое уведомление, даже если старое прочитано.
-- `error` на битый JSON, неизвестное событие, неверные `types`, `intervalSec`, `ids` и слишком глубокое сообщение; соединение после этого работает.
-- Unit-тест `toNotifications()`: границы `D - 1`, `D`, `D + 3`, `D + 4`, `DONE`, без срока, выключенные типы.
+- **Required (spec 10.1):**
+  - on connect `overdue` and `due_soon` arrive; `DONE` tasks, tasks without a due date and tasks due later than `D + 3` do not, `D + 3` does;
+  - the periodic check on fake timers (only `setInterval`/`clearInterval`; the sockets are real) sends a new notification; without changes nothing is sent again;
+  - `subscribe` turns off the chosen type, and the settings are saved and apply on the next connection;
+  - after `ack` the notification does not arrive, also after a reconnect;
+  - without a cookie, with an invalid cookie and with a foreign `Origin` the connection closes with code `4401`;
+  - isolation: A's notifications do not reach B's connection, and an `ack` from B with the id of A's notification changes nothing.
+- `subscribed` on connect; a `subscribe` in a second tab of the same user reaches both; the set after `ack` goes to every connection of the user.
+- A new due date is a new notification, even if the old one was read.
+- `error` on broken JSON, an unknown event, invalid `types`, `intervalSec`, `ids` and a message nested too deep; the connection works afterwards.
+- Unit test of `toNotifications()`: boundaries `D - 1`, `D`, `D + 3`, `D + 4`, `DONE`, no due date, disabled types.
 
-**Фронтенд** (агент `frontend-test-writer`)
+**Frontend** (the `frontend-test-writer` agent)
 
-- `NotificationsSocket` с подменённым `WebSocket`: статусы, задержки 1, 2, 4 … 30 с на фейковых таймерах и сброс после подключения, `4401` → `/login`, нет переподключения после `disconnect()`, отправка `subscribe` и `ack`.
-- `NotificationToasts`: сводка на первый набор, toast на новые id не больше трёх плюс сводка, без повтора показанных, переподключение не даёт второй сводки, очередь.
-- Панель: группы, пустое состояние, Mark as read и Mark all as read отправляют `ack`, настройки отправляют `subscribe`, недоступны без соединения.
-- Колокольчик (счётчик скрыт при нуле, панель открывается и закрывается) и индикатор (три подписи).
+- `NotificationsSocket` with a replaced `WebSocket`: statuses, delays of 1, 2, 4 … 30 s on fake timers and the reset after connecting, `4401` → `/login`, no reconnect after `disconnect()`, sending `subscribe` and `ack`.
+- `NotificationToasts`: a summary for the first set, toasts for new ids, at most three plus a summary, no repeats of shown ones, a reconnect gives no second summary, the queue.
+- Panel: groups, the empty state, Mark as read and Mark all as read send `ack`, the settings send `subscribe` and are disabled without a connection.
+- Bell (the counter is hidden at zero, the panel opens and closes) and indicator (three labels).
 
 ---
 
 ## 7. README
 
-- Раздел «WebSocket notifications» вместо заглушки:
-  - адрес и авторизация (cookie, `Origin`, код `4401`);
-  - форматы всех сообщений в обе стороны с примерами;
-  - правила `overdue` и `due_soon`, id уведомления, когда сервер отправляет набор, интервал по умолчанию 60 с и выбор 30 s / 1 min / 5 min;
-  - переподключение клиента.
-- «Time zone»: «сегодня» для уведомлений тоже считается в часовом поясе сервера.
-- Tests: что покрыто в F5.
+- A "WebSocket notifications" section instead of the placeholder:
+  - the URL and authorization (cookie, `Origin`, code `4401`);
+  - the formats of all messages in both directions with examples;
+  - the `overdue` and `due_soon` rules, the notification id, when the server sends the set, the 60 s default interval and the choice of 30 s / 1 min / 5 min;
+  - client reconnects.
+- "Time zone": "today" for notifications is also computed in the server's time zone.
+- Tests: what F5 covers.
 
 ---
 
-## 8. Изменения в spec и архитектуре
+## 8. Changes to the spec and the architecture
 
-- **spec 8.3 и 8.4:** `subscribed` приходит не только после `subscribe`, но и первым сообщением после подключения — так панель узнаёт текущие настройки. Набор после `ack` уходит во все соединения пользователя.
-- **spec 8.4 и 8.5:** `error` с `INVALID_MESSAGE` — и на битый JSON, и на неизвестное событие. Для неожиданной ошибки сервера — `INTERNAL_ERROR`. Пределы: размер сообщения 16 КБ, в `ack` не больше 1000 id.
-- **spec 8.2:** порядок в наборе — по сроку, затем по id задачи.
-- **spec 9.2:** до первого подключения индикатор показывает «Connecting…».
-- **spec 9.5:** сводный toast — только на первый набор после входа; после переподключения — toast на новые id, как на остальные наборы.
-- **Архитектура:**
-  - 2.5 — сообщения обрабатываются без `@SubscribeMessage`, глобальный guard не меняется;
-  - 3.1 — без `AppHeader`, файлы раздела 5.1;
-  - 4 — типы раздела 4.
-
----
-
-## 9. Шаги плана реализации
-
-| Шаг в разделе 7, F5 | Что входит |
-|---|---|
-| План обсуждён и утверждён | Этот файл |
-| Бэкенд: модель `NotificationAck`, настройки в `User`, миграция | Раздел 2 |
-| Бэкенд: gateway `/ws` … | Раздел 3. Делается вместе со следующим шагом: gateway без типов сообщений не написать. Проверка запуском на временной базе клиентом `ws` |
-| `shared/`: типы сообщений WebSocket | Раздел 4, вместе с предыдущим, отмечаются вместе |
-| Фронтенд | Раздел 5 |
-| Тесты WebSocket из spec 10.1 | Раздел 6, бэкенд |
-| **Тесты фронтенда (добавлено)** | Раздел 6, фронтенд |
-| `security-reviewer` | Gateway, проверка `Origin` и cookie, сообщения, изоляция |
-| Вручную | Сводный toast при входе; новое уведомление после изменения срока; прочитанное не возвращается после обновления страницы; настройки; индикатор при остановке и запуске бэкенда |
-| README | Раздел 7 |
-| Коммит | До него — `requirements-auditor` по spec 5, 8, 9.2, 9.5, 9.6, 10.1 |
-
-После утверждения плана шаг «Тесты фронтенда» вносится в `docs/implementation-plan.md` с пометкой «(добавлено)».
+- **spec 8.3 and 8.4:** `subscribed` arrives not only after `subscribe` but also as the first message after connecting, so the panel learns the current settings. The set after `ack` goes to every connection of the user.
+- **spec 8.4 and 8.5:** `error` with `INVALID_MESSAGE` both for broken JSON and for an unknown event. For an unexpected server error, `INTERNAL_ERROR`. Limits: a message size of 16 KB, at most 1000 ids in `ack`.
+- **spec 8.2:** the order in the set is by due date, then by task id.
+- **spec 9.2:** before the first connection the indicator shows "Connecting…".
+- **spec 9.5:** the summary toast is only for the first set after sign-in; after a reconnect there are toasts for new ids, as for other sets.
+- **Architecture:**
+  - 2.5: messages are handled without `@SubscribeMessage`, the global guard does not change;
+  - 3.1: no `AppHeader`, the files of section 5.1;
+  - 4: the types of section 4.
 
 ---
 
-## 10. Исправления после `security-reviewer` (2026-12-13)
+## 9. Implementation plan steps
 
-Критических и высоких замечаний нет: проверка cookie и `Origin`, изоляция пользователей и обработка ошибок сделаны правильно. Исправлены средние:
-
-| Замечание | Исправление |
+| Step in section 7, F5 | What it covers |
 |---|---|
-| M1: сообщения клиента обрабатывались параллельно и без предела; каждое — запросы к SQLite в главном потоке, поток `subscribe` из одной вкладки тормозил сервер для всех, ответы могли прийти не по порядку | Очередь сообщений на соединение (вместе с первыми сообщениями после подключения); больше 10 в очереди — закрытие с `1008`. Тесты: поток сообщений закрывает соединение, ответы идут по порядку |
-| M2: не было предела соединений на пользователя, буфер отправки «молчащих» сокетов рос без ограничений | Не больше 10 соединений на пользователя (лишнее — `1008`), при больше 1 МБ в буфере отправки — `terminate()`. Тест: 11-е соединение закрывается, другой пользователь подключается, после закрытия вкладки место освобождается. Обрыв по буферу тестом не покрыт: клиент `ws` всегда читает |
+| Plan discussed and approved | This file |
+| Backend: `NotificationAck` model, settings in `User`, migration | Section 2 |
+| Backend: gateway `/ws` … | Section 3. Done together with the next step: the gateway cannot be written without the message types. Checked by running against a temporary database with a `ws` client |
+| `shared/`: WebSocket message types | Section 4, together with the previous one, checked together |
+| Frontend | Section 5 |
+| WebSocket tests from spec 10.1 | Section 6, backend |
+| **Frontend tests (added)** | Section 6, frontend |
+| `security-reviewer` | Gateway, `Origin` and cookie check, messages, isolation |
+| Manually | The summary toast on sign-in; a new notification after a due date change; a read notification does not come back after a page reload; settings; the indicator when the backend stops and starts |
+| README | Section 7 |
+| Commit | Before it, `requirements-auditor` on spec 5, 8, 9.2, 9.5, 9.6, 10.1 |
 
-Пределы записаны в spec 8.1.
+Once the plan is approved, the "Frontend tests" step goes into `docs/implementation-plan.md` marked "(added)".
 
-Не исправлялось по решению: L1 (соединение не перепроверяет сессию после подключения, в том числе после истечения JWT), L3 (фронтенд сбрасывает задержку переподключения при открытии, а не после `subscribed`), L5 (нет ping-проверки «живых» клиентов), I1–I4. L2 и L4 исправлены позже, по замечаниям `requirements-auditor` (раздел 11).
+---
 
-## 11. Исправления после `requirements-auditor` (2026-12-13)
+## 10. Fixes after `security-reviewer` (2026-12-13)
 
-| Замечание | Исправление |
+No critical or high findings: the cookie and `Origin` checks, user isolation and error handling are done right. The medium ones were fixed:
+
+| Finding | Fix |
 |---|---|
-| spec 6 и план F1 обещали `notificationSettings` в `GET /api/auth/me` в F5; поле не добавлено | Поле не добавляется: настройки приходят только сообщением `subscribed` после подключения, и меняются только через WebSocket. Исправлены spec 6, пометка «Факт» в плане F1, комментарий в `shared/` |
-| В тестах WebSocket была реальная пауза 300 мс для проверки «ничего не пришло» | Тик таймера идёт через очередь соединения; проверка — пробное неверное сообщение, ответ `error` должен прийти следующим. Пауз в тестах нет; проверено, что лишний набор ловится |
-| spec 8.4 обещает, что значения клиента не попадают в текст ошибки, а на лишнее поле в `data` текст содержал его имя (L2) | Постоянный текст `data has unknown fields`, тест |
-| 1000 id в `ack` не помещались в 16 КБ (L4) | Предел 400 id; фронтенд отправляет `ack` пачками по 400, тест. spec 8.5 и README обновлены |
-| Ошибка отправки в одну вкладку при `subscribe` или `ack` пропускала остальные | Ошибка ловится для каждой вкладки отдельно |
+| M1: client messages were handled in parallel and without a limit; each runs SQLite queries on the main thread, a stream of `subscribe` from one tab slowed the server down for everyone, and replies could arrive out of order | A message queue per connection (together with the first messages after connecting); more than 10 queued closes with `1008`. Tests: a stream of messages closes the connection, replies arrive in order |
+| M2: there was no limit on connections per user, and the send buffer of "silent" sockets grew without bound | At most 10 connections per user (an extra one gets `1008`); more than 1 MB in the send buffer calls `terminate()`. Test: the 11th connection is closed, another user can connect, and closing a tab frees a slot. The buffer drop is not covered by a test: a `ws` client always reads |
 
+The limits are recorded in spec 8.1.
+
+Not fixed by decision: L1 (a connection does not recheck the session after connecting, including after the JWT expires), L3 (the frontend resets the reconnect delay on open, not after `subscribed`), L5 (no ping check of live clients), I1–I4. L2 and L4 were fixed later, per the `requirements-auditor` findings (section 11).
+
+## 11. Fixes after `requirements-auditor` (2026-12-13)
+
+| Finding | Fix |
+|---|---|
+| spec 6 and the F1 plan promised `notificationSettings` in `GET /api/auth/me` in F5; the field was not added | The field is not added: the settings arrive only as a `subscribed` message after connecting and change only over the WebSocket. Fixed spec 6, the "Actual" note in the F1 plan, the comment in `shared/` |
+| The WebSocket tests had a real 300 ms pause to check "nothing arrived" | The timer tick goes through the connection queue; the check is a probe invalid message whose `error` reply must arrive next. No pauses in tests; verified that an extra set is caught |
+| spec 8.4 promises that client values do not end up in an error text, but for an extra field in `data` the text contained its name (L2) | A constant text `data has unknown fields`, test |
+| 1000 ids in `ack` did not fit into 16 KB (L4) | A limit of 400 ids; the frontend sends `ack` in batches of 400, test. spec 8.5 and README updated |
+| A send error in one tab on `subscribe` or `ack` skipped the others | The error is caught for each tab separately |

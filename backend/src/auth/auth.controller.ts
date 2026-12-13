@@ -32,11 +32,9 @@ import { GithubAuthGuard, GoogleAuthGuard } from './oauth/oauth.guards.js';
 import { Public } from './public.decorator.js';
 import { SessionService } from './session.service.js';
 
-// Вход, текущий пользователь и выход (spec 6).
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  // Куда вернуть пользователя после успешного входа и после ошибки.
   private readonly homeUrl: string;
   private readonly loginErrorUrl: string;
   private readonly stateCookieOptions: CookieOptions;
@@ -54,8 +52,6 @@ export class AuthController {
     this.stateCookieOptions = authCookieOptions(config, STATE_COOKIE_PATH);
   }
 
-  // Начало входа: guard (стратегия) сам перенаправляет к провайдеру.
-  // Тело метода выполняется, только если стратегия не смогла этого сделать.
   @Public()
   @Get('google')
   @UseGuards(GoogleAuthGuard)
@@ -102,8 +98,6 @@ export class AuthController {
     return this.finishSignIn('github', request, response);
   }
 
-  // Текущий пользователь. Без сессии ответ 401 даёт глобальный guard —
-  // так фронтенд при старте узнаёт, вошёл ли пользователь (spec 6).
   @Get('me')
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Current user' })
@@ -113,7 +107,6 @@ export class AuthController {
     return toAuthUser(user);
   }
 
-  // Выход требует сессии, как и все эндпоинты, кроме входа (spec 7.1).
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiCookieAuth()
@@ -124,16 +117,11 @@ export class AuthController {
     this.session.clear(response);
   }
 
-  // Завершение входа: guard положил в request.user пользователя или null
-  // при любой ошибке (oauth.guards.ts).
   private async finishSignIn(
     provider: AuthProvider,
     request: Request,
     response: Response,
   ): Promise<void> {
-    // Cookie состояния одноразовая: удаляем на каждом callback, в том числе
-    // когда провайдер вернул ?error=... и хранилище state не вызывалось
-    // (spec 6, пункт 2).
     response.clearCookie(stateCookieName(provider), this.stateCookieOptions);
 
     const user = request.user as User | null | undefined;

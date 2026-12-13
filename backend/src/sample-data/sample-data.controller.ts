@@ -13,7 +13,6 @@ import type { User } from '../generated/prisma/client.js';
 import { ListDto, toTaskList } from '../lists/dto/list.dto.js';
 import { SampleDataService } from './sample-data.service.js';
 
-// Тестовые данные по кнопке (spec 4, решение 10; 7.3).
 @ApiTags('sample-data')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ description: 'No valid session' })

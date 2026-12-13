@@ -1,13 +1,7 @@
 @if (user(); as user) {
-  <!-- Имя — текст кнопки, поэтому aria-label не нужен. На узком экране
-       имя скрыто визуально, но остаётся именем кнопки для экранного
-       диктора. Аватар и имя в своём span: так Material не переносит иконку
-       в слот иконки кнопки. -->
   <button matButton [matMenuTriggerFor]="menu">
     <span class="user-menu__label">
       @if (avatarUrl(); as avatarUrl) {
-        <!-- alt пустой: рядом имя, картинка декоративная. no-referrer —
-             иначе аватары Google иногда отдают 403. -->
         <img
           class="user-menu__avatar"
           [src]="avatarUrl"

@@ -31,9 +31,6 @@ import { TaskDto, toTask } from './dto/task.dto.js';
 import { UpdateTaskDto } from './dto/update-task.dto.js';
 import { TasksService } from './tasks.service.js';
 
-// Задачи текущего пользователя (spec 7.3): по списку — /lists/:listId/tasks,
-// всех списков — /tasks, по задаче — /tasks/:id. Маршруты закрыты
-// глобальным JwtAuthGuard; владелец берётся только из сессии.
 @ApiTags('tasks')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ description: 'No valid session' })
@@ -58,8 +55,6 @@ export class TasksController {
     return tasks.map(toTask);
   }
 
-  // «All tasks» (spec 7.3): те же параметры и порядок, что у запроса по
-  // списку.
   @Get('tasks')
   @ApiOperation({
     summary: 'Tasks of all lists of the user, filtered and sorted',

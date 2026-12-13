@@ -7,13 +7,9 @@ import { UsersService } from '../../src/users/users.service.js';
 
 export interface TestSession {
   user: User;
-  // Значение для заголовка Cookie: "todo_session=<jwt>".
   cookie: string;
 }
 
-// Создаёт пользователя через UsersService и подписывает cookie сессии
-// JwtService приложения. Не зависит от AUTH_TEST_LOGIN. Значения по
-// умолчанию уникальны, поэтому каждый вызов даёт нового пользователя.
 export async function createSession(
   app: INestApplication,
   overrides: {
