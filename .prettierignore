@@ -2,6 +2,9 @@
 # the generated Prisma client).
 package-lock.json
 
+# Playwright MCP page snapshots (git-ignored by their own .gitignore).
+.playwright-mcp/
+
 # Hand-written docs and Claude Code settings keep their own formatting.
 *.md
 .claude/

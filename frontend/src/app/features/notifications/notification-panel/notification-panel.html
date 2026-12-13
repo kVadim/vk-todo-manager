@@ -61,7 +61,11 @@
   }
 
   <footer class="notification-panel__settings">
-    <h3 class="notification-panel__group-title">Settings</h3>
+    <h3
+      class="notification-panel__group-title notification-panel__group-title--settings"
+    >
+      Settings
+    </h3>
     @for (option of typeOptions; track option.value) {
       <mat-slide-toggle
         [checked]="isTypeOn(option.value)"

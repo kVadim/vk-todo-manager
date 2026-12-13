@@ -16,3 +16,16 @@
   height: 20px;
   font-size: 20px;
 }
+
+// Узкий экран: только иконка, подпись — для экранного диктора (те же
+// правила, что у cdk-visually-hidden).
+@media (width < 768px) {
+  .connection-status__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

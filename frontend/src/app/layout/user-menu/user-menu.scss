@@ -11,3 +11,24 @@
   border-radius: 50%;
   font-size: 32px;
 }
+
+// Длинное имя на широком экране обрезается многоточием.
+.user-menu__name {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Узкий экран: виден только аватар, имя — для экранного диктора (те же
+// правила, что у cdk-visually-hidden).
+@media (width < 768px) {
+  .user-menu__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

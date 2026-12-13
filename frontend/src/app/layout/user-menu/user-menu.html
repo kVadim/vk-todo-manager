@@ -1,6 +1,8 @@
 @if (user(); as user) {
-  <!-- Имя — видимый текст кнопки, поэтому aria-label не нужен. Аватар и имя
-       в своём span: так Material не переносит иконку в слот иконки кнопки. -->
+  <!-- Имя — текст кнопки, поэтому aria-label не нужен. На узком экране
+       имя скрыто визуально, но остаётся именем кнопки для экранного
+       диктора. Аватар и имя в своём span: так Material не переносит иконку
+       в слот иконки кнопки. -->
   <button matButton [matMenuTriggerFor]="menu">
     <span class="user-menu__label">
       @if (avatarUrl(); as avatarUrl) {
@@ -16,7 +18,7 @@
       } @else {
         <mat-icon class="user-menu__avatar">account_circle</mat-icon>
       }
-      {{ user.displayName }}
+      <span class="user-menu__name">{{ user.displayName }}</span>
     </span>
   </button>
 

@@ -1,5 +1,4 @@
-// Строка с переносом: на узком экране поля уходят на следующую строку.
-// Карточки на узком экране — F6.
+// Строка с переносом: поиск занимает остаток строки, выборы — справа.
 .task-filters {
   display: flex;
   flex-wrap: wrap;
@@ -7,11 +6,39 @@
   gap: 0.75rem;
 }
 
-// Поиск занимает остаток строки.
 .task-filters__search {
   flex: 1 1 240px;
 }
 
+// Рамка фокуса с клавиатуры — своя: у mat-select Material меняет только
+// линию снизу.
 .task-filters__select {
   width: 160px;
+  border-radius: var(--mat-sys-corner-extra-small);
+
+  &:has(:focus-visible) {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+}
+
+// Узкий экран: поиск на всю ширину, под ним выборы по два в ряд.
+@media (width < 768px) {
+  .task-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .task-filters__search {
+    grid-column: 1 / -1;
+  }
+
+  .task-filters__select {
+    width: auto;
+    min-width: 0;
+  }
+
+  .task-filters__reset {
+    justify-self: start;
+  }
 }

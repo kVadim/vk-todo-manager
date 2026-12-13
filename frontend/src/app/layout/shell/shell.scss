@@ -1,6 +1,7 @@
 @use '@angular/material' as mat;
 
 // Оболочка на всю высоту окна: шапка сверху, под ней панель и контент.
+// Порог узкого экрана — как NARROW_SCREEN в shell.ts.
 // Токены sidenav переопределяем через официальный mixin: своя ширина,
 // фон панели отличается от контента, разделитель вместо скругления.
 :host {
@@ -30,9 +31,19 @@
   color: var(--mat-sys-primary);
 }
 
+// Название не переносится; если места не хватит — многоточие, а не
+// горизонтальная прокрутка.
+.shell__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 // Индикатор, колокольчик и меню пользователя — у правого края шапки.
 .shell__actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 0.5rem;
   margin-left: auto;
@@ -45,4 +56,28 @@
 
 .shell__main {
   padding: 1.5rem;
+}
+
+// Узкий экран (spec 9.2): в шапке место для кнопки меню — без логотипа,
+// название мельче, отступы меньше.
+@media (width < 768px) {
+  .shell__toolbar {
+    gap: 0.5rem;
+  }
+
+  .shell__logo {
+    display: none;
+  }
+
+  .shell__name {
+    font: var(--mat-sys-title-medium);
+  }
+
+  .shell__actions {
+    gap: 0.25rem;
+  }
+
+  .shell__main {
+    padding: 1rem;
+  }
 }

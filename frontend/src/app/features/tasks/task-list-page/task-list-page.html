@@ -20,11 +20,19 @@
     }
   </div>
 
+  <!-- Ошибка оформлена как пустые состояния; текст ошибки — в toast
+       interceptor'а (spec 9.6). -->
   @if (tasks.error()) {
-    <div class="task-list-page__error">
-      <p class="task-list-page__error-text">Tasks could not be loaded.</p>
-      <button matButton="outlined" (click)="retry()">Retry</button>
-    </div>
+    <app-empty-state
+      icon="cloud_off"
+      title="Tasks could not be loaded"
+      message="Check your connection and try again."
+    >
+      <button matButton="outlined" (click)="retry()">
+        <mat-icon>refresh</mat-icon>
+        Retry
+      </button>
+    </app-empty-state>
   } @else if (visibleTasks(); as visibleTasks) {
     @if (visibleTasks.length === 0) {
       @if (filtered()) {

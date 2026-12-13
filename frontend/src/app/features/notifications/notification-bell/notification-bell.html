@@ -16,10 +16,14 @@
   <mat-icon>notifications</mat-icon>
 </button>
 
+<!-- Push и отступ от краёв: на узком экране панель не помещается
+     правым краем к кнопке, и CDK сдвигает её внутрь окна. -->
 <ng-template
   cdkConnectedOverlay
   cdkConnectedOverlayHasBackdrop
+  cdkConnectedOverlayPush
   cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+  [cdkConnectedOverlayViewportMargin]="8"
   [cdkConnectedOverlayOrigin]="origin"
   [cdkConnectedOverlayOpen]="open()"
   [cdkConnectedOverlayPositions]="positions"

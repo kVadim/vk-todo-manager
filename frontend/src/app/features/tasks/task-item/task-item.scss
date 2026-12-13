@@ -4,8 +4,8 @@
   display: block;
 }
 
-// Строка: текст слева, статус и кнопки справа. Перестройка в карточку на
-// узком экране — F6.
+// Строка: текст слева, статус и кнопки справа. На узком экране — карточка
+// (в конце файла).
 .task-item {
   display: flex;
   align-items: center;
@@ -69,9 +69,16 @@
   font-size: 18px;
 }
 
-// Компактный выбор статуса прямо в строке.
+// Компактный выбор статуса прямо в строке. Рамка фокуса с клавиатуры —
+// своя: у поля без подписи Material меняет только линию снизу.
 .task-item__status {
   width: 160px;
+  border-radius: var(--mat-sys-corner-extra-small);
+
+  &:has(:focus-visible) {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
 
   @include mat.form-field-overrides(
     (
@@ -90,5 +97,27 @@
   .task-item__title {
     color: var(--mat-sys-on-surface-variant);
     text-decoration: line-through;
+  }
+}
+
+// Узкий экран (spec 9.2): строка становится карточкой. Название и метки —
+// на всю ширину, под ними статус и кнопки.
+@media (width < 768px) {
+  .task-item {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: var(--mat-sys-corner-medium);
+  }
+
+  .task-item__main {
+    flex-basis: 100%;
+  }
+
+  .task-item__status {
+    flex: 1;
+    width: auto;
+    min-width: 0;
   }
 }
