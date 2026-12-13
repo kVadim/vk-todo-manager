@@ -15,7 +15,9 @@ the end.
 ## Requirements
 
 - **Node.js 22.22.3+ or 24.15+** with npm (the repo is developed on
-  22.23.5; `.nvmrc` pins major 22).
+  22.23.5; `.nvmrc` pins major 22). Check with `node -v` and update Node
+  first if it is older: `npm install` then stops with `EBADENGINE`
+  (`engine-strict` in `.npmrc`), and the Angular CLI does not start.
 - **Visual Studio Build Tools** (Windows), only if npm cannot download the
   prebuilt `better-sqlite3` binary, for example behind a proxy.
 
@@ -32,12 +34,23 @@ npm run db:migrate
 npm run dev
 ```
 
+- `npm install` prints a few deprecation warnings and reports 2 low
+  severity vulnerabilities in `minimatch`, used by the Nest CLI (a
+  development tool). They do not affect the app.
+- `npm run db:migrate` may show Prisma's "Update available" banner with
+  `npm i prisma@latest`. Ignore it: the project uses Prisma 7, and
+  `latest` points to an 8.0 release candidate.
+- **To try the app without Google and GitHub:** put any placeholder into
+  the four client ID and secret values, set `AUTH_TEST_LOGIN=true` and
+  sign in as described in "Test sign-in".
+
 Then open:
 
 - the app: <http://localhost:4200>
 - the API docs (Swagger UI): <http://localhost:4200/api/docs>
 
-`npm run dev` starts both apps. The frontend must run on port **4200**:
+`npm run dev` starts both apps; if one of them fails to start, it stops
+the other one too. The frontend must run on port **4200**:
 the OAuth callback URLs point there, and the dev server proxies `/api` and
 `/ws` to the backend on port 3000. Open the app as `localhost:4200`, not
 `127.0.0.1:4200`: the session cookie and the origin check are tied to
@@ -255,6 +268,22 @@ curl -i -c cookies.txt -X POST http://localhost:4200/api/auth/test-login \
   -d '{"provider":"github","providerUserId":"test-1","displayName":"Test User"}'
 # use the session
 curl -b cookies.txt http://localhost:4200/api/auth/me
+```
+
+To sign in in the browser, open <http://localhost:4200/login>, run this in
+the developer tools console and the app opens signed in:
+
+```js
+await fetch('/api/auth/test-login', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    provider: 'github',
+    providerUserId: 'test-1',
+    displayName: 'Test User',
+  }),
+});
+location.href = '/';
 ```
 
 - The body is `{ provider, providerUserId, displayName, email? }`.
@@ -724,7 +753,10 @@ repository, so the setup can be inspected and reused.
   summarizes the result; `/acceptance` audits the project against the
   deliverables and the acceptance checklist of the task.
 - **MCP:** Playwright MCP (`.mcp.json`). The `ui-reviewer` agent signs in
-  with test sign-in (see "Test sign-in").
+  with test sign-in (see "Test sign-in"). `.mcp.json` starts it through
+  `cmd /c`, which Claude Code needs on Windows. On macOS and Linux add a
+  local server with the same name once; it takes priority over the
+  project one: `claude mcp add playwright -- npx @playwright/mcp@latest`.
 
 ### What the reviews and tests caught
 

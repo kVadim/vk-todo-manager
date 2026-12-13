@@ -12,7 +12,7 @@
     "node": "^22.22.3 || ^24.15.0"
   },
   "scripts": {
-    "dev": "concurrently --names backend,frontend --prefix-colors blue,magenta \"npm run start:dev -w backend\" \"npm run start -w frontend\"",
+    "dev": "concurrently --kill-others-on-fail --names backend,frontend --prefix-colors blue,magenta \"npm run start:dev -w backend\" \"npm run start -w frontend\"",
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present && prettier --check .",

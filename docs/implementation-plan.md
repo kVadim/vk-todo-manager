@@ -315,13 +315,17 @@ Each feature goes through one cycle (CC plan, 8.2): `/clear` → `/feature F<n>`
 - [x] `git ls-files` and the git history show no `.env` and no database files. Moved before the commit: a secret that was pushed can only be removed by rewriting the history and changing the secret (2026-12-13)
   - Actual: the index and all 13 commits have no database files, `cookies.txt` or key files; the files to be committed are all already tracked; `backend/dev.db` and `backend/test.db` are git-ignored. The content of the working tree and of every past commit has no secret-like strings (Google and GitHub tokens, AWS keys, private keys, long values after `SECRET`, `TOKEN`, `PASSWORD`), only the placeholders in `vitest.config.e2e.ts`. The `.env` check was run by hand, because the `protect-secrets` hook blocks commands that name the file: `git ls-files` and the file names of the whole history show only `backend/.env.example`
 - ~~Optional: `/export` the key sessions to `docs/sessions/`; checked that they contain no secrets~~ — skipped by decision (2026-12-13): the history of the work is in this plan and in the README section "Development with Claude Code"
-- [ ] Commit everything before publishing. Fixes after the clean run go as separate commits on top
+- [x] Commit everything before publishing. Fixes after the clean run go as separate commits on top (2026-12-13)
+  - Actual: `07635c8 chore: F7 submission preparation`, 193 changed files, no new files
 - ~~Create an empty `vk-todo-manager` project in GitLab, without README and `.gitignore`, so there is no conflict with the local history (manual)~~ — replaced with GitHub (2026-12-13): the reviewers accept GitHub. This departs from the task, which asks for a GitLab repository (requirements 7)
 - ~~Connect GitLab and push the code: `git remote add origin <url>`, `git push -u origin main`~~ — replaced with GitHub (2026-12-13)
 - ~~Check in GitLab: the README renders, and there is no `.env` and no database files in the repository~~ — replaced with GitHub (2026-12-13)
-- [ ] Create an empty `vk-todo-manager` repository on GitHub, without README, `.gitignore` and license, so there is no conflict with the local history; decide whether it is public or private with access for the reviewers (added)
-- [ ] Connect GitHub and push the code: `git remote add origin <url>`, `git push -u origin main` (added)
-- [ ] Check on GitHub: the README renders, and there is no `.env` and no database files in the repository (added)
+- [x] Create an empty `vk-todo-manager` repository on GitHub, without README, `.gitignore` and license, so there is no conflict with the local history; decide whether it is public or private with access for the reviewers (added) (2026-12-13)
+  - Actual: created by hand as a public repository: https://github.com/kVadim/vk-todo-manager
+- [x] Connect GitHub and push the code: `git remote add origin <url>`, `git push -u origin main` (added) (2026-12-13)
+  - Actual: pushed by hand; `main` on GitHub is `07635c8`, the same as the local branch
+- [x] Check on GitHub: the README renders, and there is no `.env` and no database files in the repository (added) (2026-12-13)
+  - Actual: the file list of `main` from the GitHub API (237 files, not truncated) is the same as `git ls-tree` of `07635c8`, so it has only `backend/.env.example` and no database files. The README on the repository page has the same headings, 11 tables and 18 code blocks as the file, and no raw Markdown outside code; checked with Playwright and screenshots
 - [ ] Clean run: clone the repository from GitHub into a new folder (`git clone <url> vk-todo-manager-check`), follow the README step by step in a new session; fix every place where guessing was needed, commit and push the fixes (added)
 - [ ] Manually: sign-in with real Google and GitHub on the clean copy. `backend/.env` is copied into it by hand; the dev servers of the main folder are stopped first, because the ports are the same (added)
 - [ ] `npm run test`, `npm run lint`, `npm run typecheck` pass on the clean copy (added)

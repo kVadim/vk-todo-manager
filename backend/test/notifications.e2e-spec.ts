@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net';
-import type { INestApplication } from '@nestjs/common';
+import { Logger, type INestApplication } from '@nestjs/common';
 import type {
   NotificationItem,
   NotificationSettings,
@@ -742,14 +742,27 @@ describe('Notifications WebSocket (e2e)', () => {
     );
 
     it('closes the socket with 1009 for a message over 16 KB', async () => {
-      const session = await createSession(app);
-      const { client } = await connect(session);
+      const errorLog = vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      try {
+        const session = await createSession(app);
+        const { client } = await connect(session);
 
-      client.send(
-        JSON.stringify({ event: 'ack', data: { ids: ['a'.repeat(20_000)] } }),
-      );
+        client.send(
+          JSON.stringify({
+            event: 'ack',
+            data: { ids: ['a'.repeat(20_000)] },
+          }),
+        );
 
-      expect(await client.waitClose()).toBe(1009);
+        expect(await client.waitClose()).toBe(1009);
+        expect(errorLog).toHaveBeenCalledWith(
+          expect.objectContaining({ message: 'Max payload size exceeded' }),
+        );
+      } finally {
+        errorLog.mockRestore();
+      }
     });
   });
 });
