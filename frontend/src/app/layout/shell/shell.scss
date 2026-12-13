@@ -30,8 +30,11 @@
   color: var(--mat-sys-primary);
 }
 
-// Прижимает меню пользователя к правому краю шапки.
-.shell__user-menu {
+// Индикатор, колокольчик и меню пользователя — у правого края шапки.
+.shell__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin-left: auto;
 }
 

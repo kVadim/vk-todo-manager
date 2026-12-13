@@ -1,0 +1,10 @@
+<!-- role="status": экранный диктор прочитает новую подпись, когда
+     соединение пропадёт или вернётся. -->
+<span
+  class="connection-status"
+  [class.connection-status--live]="status() === 'live'"
+  role="status"
+>
+  <mat-icon class="connection-status__icon">{{ view().icon }}</mat-icon>
+  {{ view().label }}
+</span>

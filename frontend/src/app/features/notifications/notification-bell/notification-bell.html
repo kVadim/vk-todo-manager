@@ -1,0 +1,31 @@
+<!-- Кнопка без текста: aria-label обязателен. Число уведомлений
+     экранный диктор прочитает из описания значка. -->
+<button
+  #button
+  #origin="cdkOverlayOrigin"
+  matIconButton
+  cdkOverlayOrigin
+  aria-label="Notifications"
+  aria-haspopup="dialog"
+  [attr.aria-expanded]="open()"
+  [matBadge]="count()"
+  [matBadgeHidden]="count() === 0"
+  [matBadgeDescription]="count() + ' notifications'"
+  (click)="toggle()"
+>
+  <mat-icon>notifications</mat-icon>
+</button>
+
+<ng-template
+  cdkConnectedOverlay
+  cdkConnectedOverlayHasBackdrop
+  cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayPositions]="positions"
+  (backdropClick)="close()"
+  (detach)="close()"
+  (overlayKeydown)="onOverlayKeydown($event)"
+>
+  <app-notification-panel (closed)="close()" />
+</ng-template>

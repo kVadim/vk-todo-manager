@@ -9,6 +9,7 @@ import { ApiExceptionFilter } from './common/api-exception.filter.js';
 import { createValidationPipe } from './common/validation.js';
 import { validateEnv } from './config/env.js';
 import { ListsModule } from './lists/lists.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { SampleDataModule } from './sample-data/sample-data.module.js';
 import { TasksModule } from './tasks/tasks.module.js';
@@ -29,6 +30,7 @@ import { UsersModule } from './users/users.module.js';
     ListsModule,
     TasksModule,
     SampleDataModule,
+    NotificationsModule,
     // Тестовый вход: если флаг выключен, модуль не подключается вовсе и
     // маршрута нет (spec 6). Условие проверяется один раз при старте,
     // после загрузки .env.

@@ -42,7 +42,7 @@ export class AuthService {
   }
 
   // Выход (spec 6): удалить cookie на сервере и перейти на /login.
-  // Закрытие WebSocket добавится в F5.
+  // WebSocket закрывает Shell, когда уничтожается при переходе.
   async logout(): Promise<void> {
     try {
       await firstValueFrom(

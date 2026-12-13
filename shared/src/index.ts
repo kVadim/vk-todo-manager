@@ -31,8 +31,8 @@ export interface ApiError {
 
 export type AuthProvider = 'google' | 'github';
 
-// Ответ GET /api/auth/me и POST /api/auth/test-login. Настройки уведомлений
-// (notificationSettings) добавятся в F5 вместе с полями в базе.
+// Ответ GET /api/auth/me и POST /api/auth/test-login. Настроек уведомлений
+// здесь нет: они приходят по WebSocket сообщением subscribed (spec 6, 8.4).
 export interface AuthUser {
   id: number;
   provider: AuthProvider;
@@ -109,3 +109,48 @@ export interface TaskQuery {
   priority?: TaskPriority;
   due?: DueFilter;
 }
+
+// --- Уведомления по WebSocket (spec 8) ---
+
+// overdue — срок раньше сегодняшнего; due_soon — сегодня и следующие три
+// дня. Задачи DONE не учитываются (spec 8.2).
+export type NotificationType = 'overdue' | 'due_soon';
+
+// Интервал пересчёта набора в секундах (spec 8.5).
+export type NotificationInterval = 30 | 60 | 300;
+
+// Почему сервер прислал набор (spec 8.3).
+export type NotificationsReason = 'connect' | 'interval' | 'subscribe' | 'ack';
+
+export interface NotificationItem {
+  // <type>:<taskId>:<dueDate>: новый срок — новое уведомление.
+  id: string;
+  type: NotificationType;
+  taskId: number;
+  taskTitle: string;
+  listId: number;
+  listName: string;
+  dueDate: string;
+}
+
+// Настройки уведомлений пользователя: тело subscribe и subscribed.
+export interface NotificationSettings {
+  types: NotificationType[];
+  intervalSec: NotificationInterval;
+}
+
+export type WsErrorCode = 'INVALID_MESSAGE' | 'INTERNAL_ERROR';
+
+// Сообщения сервер → клиент (spec 8.4), формат { event, data }.
+export type ServerMessage =
+  | {
+      event: 'notifications';
+      data: { reason: NotificationsReason; items: NotificationItem[] };
+    }
+  | { event: 'subscribed'; data: NotificationSettings }
+  | { event: 'error'; data: { code: WsErrorCode; message: string } };
+
+// Сообщения клиент → сервер (spec 8.5).
+export type ClientMessage =
+  | { event: 'subscribe'; data: NotificationSettings }
+  | { event: 'ack'; data: { ids: string[] } };

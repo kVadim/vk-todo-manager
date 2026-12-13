@@ -32,7 +32,7 @@
 | `ListsModule` | CRUD списков (7.3). Счётчики `taskCount` и `openTaskCount` — одним `task.groupBy` по (`listId`, `status`) для всех списков пользователя: у `_count` нельзя два счётчика одной связи. `findOwned(userId, listId)` — общий метод проверки владельца, при чужом списке 404 |
 | `TasksModule` | `/lists/:listId/tasks`, `/tasks` («All tasks», F4) и `/tasks/:id`. Оба списочных запроса идут через один метод `find()` с необязательным `listId` (7.4): статус, приоритет и срок — условие Prisma (`taskWhere()`, всё через `AND`), подстрока — в коде (`searchMatcher()`): Prisma переводит `contains` в `LIKE` без экранирования `%` и `_`. Сервис заполняет `searchText` (`toSearchText()`) при каждом сохранении, `userId` задачи берёт из проверенного списка и сортирует результат в коде (`compareTasks()`). В DTO `null` допустим только в `dueDate`: для остальных полей `@ValidateIf(isPresent)` вместо `@IsOptional()`; дата — `@IsCalendarDate()`. Параметры — `TaskQueryDto` (`search`, `status`, `priority`, `due`): с ним глобальный pipe отвечает 400 на неверные, повторённые и неизвестные параметры |
 | `SampleDataModule` | `POST /api/sample-data` (7.3). Создаёт данные через `ListsService` и `TasksService`, чтобы не обходить `searchText` и проверки. Сроки — от `Clock.today()` через `addDays`. Если списки уже есть — 409 |
-| `NotificationsModule` | `NotificationsService` — расчёт набора уведомлений и `ack` (8.2). `NotificationsGateway` — соединения `/ws` (8.1, 8.3) |
+| `NotificationsModule` | `NotificationsService` — расчёт набора уведомлений (`toNotifications()`, чистая функция правил) и `ack` (8.2). `NotificationsGateway` — соединения `/ws` (8.1, 8.3) |
 | `common/` | Exception filter и `exceptionFactory`, который превращает ошибки class-validator в `details[]` (7.2). `ParseIdPipe` — `id` из пути, целое 1…2147483647 в десятичной записи без знака и ведущих нулей, иначе 400 с `details` (7.1). Глобальный `ValidationPipe` параметры пути не приводит к числу (`ApiValidationPipe`), иначе `ParseIdPipe` видел бы 1000 вместо «1e3». `orNotFound()` — ошибку Prisma P2025 у `update` и `delete` с `where: { id, userId }` превращает в 404; `create` задачи передаёт ему P2003 (список удалили между проверкой и вставкой). `ApiValidationPipe` до преобразования проверяет глубину тела и query без рекурсии: больше 10 уровней — 400, иначе `class-transformer` переполнял стек. `@MaxTextLength()` — длина по `String.length`, как у `Validators.maxLength` на фронтенде (spec 5), вместо `@MaxLength()` |
 
 ### 2.2. Зависимости
@@ -70,12 +70,13 @@ GitHub устроен так же, но без PKCE. Email — основной 
 
 Каждое соединение хранит своё состояние: `userId`, таймер и id из последней отправки. Gateway ведёт словарь «`userId` → открытые соединения».
 
-- **Подключение:** в `handleConnection` проверить `Origin`, затем cookie через `SessionService.authenticate()` — ту же проверку, что у `JwtAuthGuard`; при ошибке закрыть с кодом 4401. Иначе зарегистрировать соединение, отправить набор с `reason: "connect"` и запустить таймер с интервалом из настроек пользователя.
-- **Глобальный guard и сообщения (замечание `security-reviewer` в F1).** `APP_GUARD` действует и на обработчики `@SubscribeMessage`, а у ws-клиента нет `cookies`: без доработки каждое сообщение получит отказ. В `JwtAuthGuard` нужно явно обработать `context.getType() === 'ws'` — пускать только соединение, прошедшее проверку при подключении. Не ставить на gateway `@Public()`: на подключение guard'ы не действуют, проверка там — только `handleConnection`.
-- **Тик таймера:** пересчитать набор и отправить, только если набор id изменился. Тик — отдельный метод, тесты могут вызвать его напрямую, не дожидаясь интервала (10.3).
+- **Подключение:** в `handleConnection` проверить `Origin`, затем cookie через `SessionService.authenticate()` — ту же проверку, что у `JwtAuthGuard`; при ошибке закрыть с кодом 4401. Cookie разбирает `session-cookie.ts`: `cookie-parser` на запрос подключения не действует. Иначе зарегистрировать соединение, отправить `subscribed` и набор с `reason: "connect"` и запустить таймер с интервалом из настроек пользователя.
+- **Сообщения без `@SubscribeMessage` (F5).** Обработчик `message` вешается на сокет вручную, только после проверки при подключении (`ws-messages.ts` разбирает и проверяет сообщение DTO class-validator). Глобальные `JwtAuthGuard` и `ApiExceptionFilter` рассчитаны на HTTP и на сообщения не действуют, поэтому не меняются; сообщение до проверки обработать нельзя. Каждый обработчик сам ловит свои ошибки, иначе исключение в обработчике сокета уронило бы процесс. ~~Замечание F1: обработать `context.getType() === 'ws'` в `JwtAuthGuard`~~ — не нужно без `@SubscribeMessage`.
+- **Тик таймера:** пересчитать набор и отправить, только если набор id изменился. Тик — отдельный метод; `tickAll()` проходит по всем соединениям, тесты могут вызвать его напрямую, не дожидаясь интервала (10.3).
 - **`subscribe`:** сохранить настройки через `UsersService`. Во всех соединениях пользователя перезапустить таймер и отправить `subscribed` и набор (8.3).
-- **`ack`:** оставить только id из текущего набора пользователя, сохранить `NotificationAck`, отправить набор.
+- **`ack`:** оставить только id из текущего набора пользователя, сохранить `NotificationAck`, отправить набор во все соединения пользователя.
 - **Отключение:** остановить таймер и убрать соединение из словаря.
+- **Пределы (замечания M1 и M2 `security-reviewer` в F5).** Сообщения соединения идут через очередь-цепочку промисов (`queue`), вместе с первыми сообщениями после подключения и тиками таймера (набор по таймеру не вклинится между ответами, а тесты проверяют «ничего не пришло» пробным сообщением без пауз): `better-sqlite3` выполняет запросы в главном потоке, и параллельный поток сообщений тормозил бы сервер для всех. Больше 10 сообщений в очереди или больше 10 соединений у пользователя — закрытие с `1008`; больше 1 МБ в буфере отправки — `terminate()`.
 
 ---
 
@@ -91,19 +92,22 @@ core/       AuthService (auth.service.ts) — user (signal), loadMe() для
             authGuard, guestGuard (auth.guards.ts); errorInterceptor
               (error.interceptor.ts) — 401 → /login, иначе toast; запросы с
               меткой SKIP_ERROR_HANDLING (http-context.ts) не трогает
-            NotificationsSocket — WebSocket, переподключение 1, 2, 4 … 30 с,
-              signals status и notifications, subscribe(), ack(), 4401 → /login
+            NotificationsSocket (notifications-socket.ts) — WebSocket,
+              переподключение 1, 2, 4 … 30 с, signals status, notifications,
+              settings; batches (Observable: каждый набор с reason, для
+              toast); subscribe(), ack(), 4401 → /login; WEB_SOCKET_FACTORY —
+              подмена WebSocket в тестах; подключает и отключает Shell
             ListsStore (lists.store.ts) — lists, loading, loaded, error; load,
               refresh (без полосы загрузки, ради счётчиков), createSampleData,
               create, rename, remove, reset; загружает и сбрасывает Shell
             dates.ts — YYYY-MM-DD ↔ Date по локальным компонентам, formatDueDate
             form-errors.ts — applyServerErrors, errorText, validationDetails
             даты — Date ↔ YYYY-MM-DD по локальным компонентам
-layout/     ShellComponent — шапка, MatSidenav (side, < 768px — over),
-              router-outlet
-            UserMenu — аватар, имя, меню с Logout; до F5 стоит прямо в шапке
-              Shell
-            AppHeader (F5) — ConnectionStatus, NotificationBell, UserMenu
+layout/     ShellComponent — шапка (ConnectionStatus, NotificationBell,
+              UserMenu), MatSidenav (side, < 768px — over), router-outlet;
+              отдельного AppHeader нет — шапка из трёх элементов
+            UserMenu — аватар, имя, меню с Logout
+            ConnectionStatus — Connecting… / Live / Reconnecting…, role="status"
             ListsSidebar — «All tasks» и свой список ссылок (не mat-nav-list: кнопка меню внутри
               ссылки недопустима), New list, меню Rename / Delete
             ListDialog (New list и Rename), openListDialog()
@@ -116,8 +120,11 @@ features/   auth/LoginPage
               задачи через httpResource;
               TaskFilters; TaskItem (строка или карточка, в «All tasks» —
               с названием списка); TaskDialog (в «All tasks» — с выбором списка)
-            notifications/NotificationPanel — CDK Overlay, группы, настройки;
-              NotificationToasts — правила toast (9.5), очередь MatSnackBar
+            notifications/NotificationBell — кнопка с MatBadge, панель на
+              CdkConnectedOverlay; NotificationPanel — группы, Mark as read,
+              Mark all as read, настройки (MatSlideToggle, MatSelect);
+              NotificationToasts — правила toast (9.5), очередь MatSnackBar;
+              notification-text.ts — сводка и подписи
 shared/ui/  EmptyState — четыре пустых состояния (9.6), уровень заголовка
               задаётся (на странице без h1 — h1)
             ConfirmDialog — подтверждение удаления на MatDialog, openConfirmDialog()

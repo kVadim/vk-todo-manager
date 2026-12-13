@@ -13,23 +13,28 @@ datasource db {
 }
 
 // Пользователь, вошедший через Google или GitHub (spec 5, 6).
-// Настройки уведомлений (notifyOverdue, notifyDueSoon, notifyIntervalSec)
-// добавятся отдельной миграцией в F5 — так записано в плане реализации.
 model User {
-  id             Int      @id @default(autoincrement())
+  id                Int      @id @default(autoincrement())
   // "google" или "github"; проверяется в коде, не enum — SQLite их не знает.
-  provider       String
+  provider          String
   // sub у Google, id у GitHub (строкой).
-  providerUserId String
+  providerUserId    String
   // GitHub может не отдать email, поэтому поле необязательное и не уникальное.
-  email          String?
-  displayName    String
-  avatarUrl      String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  email             String?
+  displayName       String
+  avatarUrl         String?
+  // Настройки уведомлений (spec 8.5): какие типы присылать и как часто
+  // сервер пересчитывает набор. Интервал — 30, 60 или 300 секунд,
+  // проверяется в gateway.
+  notifyOverdue     Boolean  @default(true)
+  notifyDueSoon     Boolean  @default(true)
+  notifyIntervalSec Int      @default(60)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
-  lists List[]
-  tasks Task[]
+  lists            List[]
+  tasks            Task[]
+  notificationAcks NotificationAck[]
 
   // Пользователь определяется парой провайдер + id у провайдера.
   @@unique([provider, providerUserId])
@@ -80,6 +85,25 @@ model Task {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  notificationAcks NotificationAck[]
+
   @@index([userId, listId])
   @@index([userId, dueDate])
+}
+
+// Прочитанное уведомление (spec 5, 8.2). Уведомление определяется типом,
+// задачей и сроком: если срок изменился, это новое уведомление, и запись о
+// старом его не скрывает. Удаление задачи или пользователя удаляет записи.
+model NotificationAck {
+  id      Int    @id @default(autoincrement())
+  userId  Int
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  taskId  Int
+  task    Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  // overdue или due_soon.
+  type    String
+  // Срок задачи на момент прочтения, YYYY-MM-DD.
+  dueDate String
+
+  @@unique([userId, taskId, type, dueDate])
 }

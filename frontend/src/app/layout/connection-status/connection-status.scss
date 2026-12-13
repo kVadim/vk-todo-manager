@@ -1,0 +1,18 @@
+.connection-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.connection-status--live {
+  color: var(--mat-sys-primary);
+}
+
+// Размер шрифта иконки равен её размеру в px.
+.connection-status__icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}

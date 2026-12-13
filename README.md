@@ -10,9 +10,9 @@ due-soon tasks over WebSocket.
 - **Tests:** Vitest in both apps
 
 > **Status:** work in progress. The project skeleton (F0), sign-in with
-> Google and GitHub (F1), lists (F2), tasks with sample data (F3) and search
-> with filters (F4) are in place; sections marked _Coming in Fx_ are filled
-> in as features land.
+> Google and GitHub (F1), lists (F2), tasks with sample data (F3), search
+> with filters (F4) and WebSocket notifications (F5) are in place; sections
+> marked _Coming in Fx_ are filled in as features land.
 
 ## Requirements
 
@@ -323,7 +323,22 @@ Covered so far (the list grows with each feature):
 - **Access to another user's tasks in "All tasks" (required part):** user
   B's `GET /api/tasks` contains none of user A's tasks, with or without
   filters and with a search for A's task title.
-- **Frontend:** the search and filter panel (search 300 ms after the last
+- **WebSocket notifications (required part):** with a fixed "today", the
+  server sends overdue and due-soon notifications on connect, but none for
+  done tasks, tasks without a due date or tasks due more than three days
+  ahead. The periodic check, driven by fake timers, sends a new
+  notification and stays quiet while nothing changes. `subscribe` turns a
+  type off and is saved for the next connections. After `ack` a
+  notification does not come back, even after reconnecting. Without a
+  valid session cookie or with a foreign `Origin` the connection closes
+  with `4401`. User B never receives user A's notifications and cannot
+  mark them as read.
+- **WebSocket, other cases:** several tabs of one user, invalid messages
+  answered with an `error` event, messages processed in order, the
+  connection and message limits, the notification rules as a unit test.
+- **Frontend:** the WebSocket client (reconnect delays, `4401` → sign-in
+  page), the toast rules, the notification bell and panel, the connection
+  indicator, the search and filter panel (search 300 ms after the last
   keystroke), filters read from and written to the page address, the
   "No tasks match" state, the "All tasks" page and choosing a list in the
   task dialog, the task form with its validation (required), the task
@@ -454,8 +469,135 @@ bookmarked.
 
 ## WebSocket notifications
 
-_Coming in F5: address, authentication, message formats, notification
-rules and the check interval._
+While a user is signed in, the app keeps a WebSocket connection open, and
+the server pushes notifications about overdue and due-soon tasks.
+
+### Connection
+
+- **Address:** `ws://localhost:4200/ws`. The Angular dev server proxies it
+  to the backend (`ws://localhost:3000/ws`).
+- **Authentication:** the same session cookie `todo_session` as the API,
+  and the `Origin` header must equal `FRONTEND_URL`. Otherwise the server
+  closes the connection with code `4401`, and the app goes to the sign-in
+  page.
+- **Format:** JSON messages `{ "event": string, "data": object }` in both
+  directions.
+- **Reconnecting:** after a dropped connection the app reconnects after 1,
+  2, 4 … seconds, at most 30.
+- **Limits:** up to 10 connections per user and messages of up to 16 KB
+  (larger ones close the connection with `1009`). A client that sends more
+  than 10 messages before the earlier ones are handled is disconnected
+  with `1008`.
+
+### Notification rules
+
+Only tasks that are not `DONE` count. "Today" is the server's date (see
+"Time zone").
+
+| Type       | Condition                                                  |
+| ---------- | ---------------------------------------------------------- |
+| `overdue`  | Due before today                                           |
+| `due_soon` | Due today or in the next three days (today + 3 inclusive) |
+
+- A notification id is `<type>:<taskId>:<dueDate>`, for example
+  `overdue:42:2026-11-18`. A new due date makes a new notification.
+- A notification is sent while its type is turned on and it has not been
+  marked as read.
+- Every `notifications` message carries the full current set, sorted by
+  due date, never only the changes. Notifications of done, deleted or
+  rescheduled tasks disappear by themselves.
+
+### When the server sends notifications
+
+| Moment                                                                   | Messages                                                                                               |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Connect                                                                  | `subscribed` with the current settings, then `notifications` with `reason: "connect"`, even if empty |
+| Every check interval (60 s by default; the user can pick 30 s, 1 min or 5 min) | `notifications` with `reason: "interval"`, only if the set has changed for this connection             |
+| After `subscribe`                                                        | `subscribed` and `notifications` with `reason: "subscribe"`, to every open tab of the user            |
+| After `ack`                                                              | `notifications` with `reason: "ack"`, to every open tab of the user                                     |
+
+Editing a task does not push anything by itself: the change arrives with
+the next check.
+
+### Server → client
+
+`notifications` — the current set:
+
+```json
+{
+  "event": "notifications",
+  "data": {
+    "reason": "connect",
+    "items": [
+      {
+        "id": "overdue:42:2026-11-18",
+        "type": "overdue",
+        "taskId": 42,
+        "taskTitle": "Prepare report",
+        "listId": 7,
+        "listName": "Work",
+        "dueDate": "2026-11-18"
+      }
+    ]
+  }
+}
+```
+
+`subscribed` — the current settings:
+
+```json
+{ "event": "subscribed", "data": { "types": ["overdue"], "intervalSec": 300 } }
+```
+
+`error` — an invalid client message; the connection stays open:
+
+```json
+{
+  "event": "error",
+  "data": {
+    "code": "INVALID_MESSAGE",
+    "message": "intervalSec must be one of 30, 60, 300"
+  }
+}
+```
+
+`INVALID_MESSAGE` covers malformed JSON, an unknown `event`, invalid
+`data` and nesting deeper than 10 levels; `INTERNAL_ERROR` is an
+unexpected server error.
+
+### Client → server
+
+`subscribe` — change the notification settings. They are saved in the
+user's profile, apply to every open tab at once and to later connections.
+`types` is any subset of `["overdue", "due_soon"]` (an empty array turns
+notifications off); `intervalSec` is 30, 60 or 300.
+
+```json
+{
+  "event": "subscribe",
+  "data": { "types": ["overdue", "due_soon"], "intervalSec": 60 }
+}
+```
+
+`ack` — mark notifications as read: up to 400 ids (the app sends **Mark
+all as read** in batches of 400). Only ids from the
+user's current set count; other ids are ignored. A read notification does
+not come back, even after reconnecting.
+
+```json
+{ "event": "ack", "data": { "ids": ["overdue:42:2026-11-18"] } }
+```
+
+### In the app
+
+- **Header:** the connection indicator (Connecting…, Live, Reconnecting…)
+  and the bell with the number of notifications.
+- **Bell panel:** Overdue and Due soon groups, each notification with its
+  list and due date, a link to the list, **Mark as read** and **Mark all
+  as read**; at the bottom, the notification types and the check interval.
+- **Toasts** at the top of the screen: one summary after the page loads
+  ("2 overdue, 3 due soon"), then one toast per new notification, at most
+  three in a row and the rest in one summary.
 
 ## Deleting a list
 
@@ -490,8 +632,8 @@ the other provider, which is a separate account.
 
 ## Time zone
 
-"Today" (overdue tasks, due soon, due date filters) is calculated in the
-server's time zone. Set `TZ` in `backend/.env` (for example
+"Today" (overdue tasks, due soon, due date filters and WebSocket
+notifications) is calculated in the server's time zone. Set `TZ` in `backend/.env` (for example
 `Europe/Kyiv`) to use another one.
 
 ## Docker

@@ -1,0 +1,90 @@
+<!-- Фокус переходит в панель при открытии и не уходит из неё, пока она
+     открыта; Escape и клик мимо закрывают её (NotificationBell). -->
+<section
+  class="notification-panel"
+  role="dialog"
+  aria-labelledby="notification-panel-title"
+  cdkTrapFocus
+  cdkTrapFocusAutoCapture
+>
+  <header class="notification-panel__header">
+    <h2 id="notification-panel-title" class="notification-panel__title">
+      Notifications
+    </h2>
+    @if (notifications().length > 0) {
+      <button matButton (click)="markAllAsRead()">Mark all as read</button>
+    }
+  </header>
+
+  @if (notifications().length === 0) {
+    <!-- Пустое состояние панели (spec 9.6). -->
+    <p class="notification-panel__empty">
+      <mat-icon class="notification-panel__empty-icon">
+        notifications_none
+      </mat-icon>
+      You're all caught up
+    </p>
+  } @else {
+    <div class="notification-panel__groups">
+      @for (group of groups(); track group.type) {
+        <h3 class="notification-panel__group-title">{{ group.label }}</h3>
+        <ul class="notification-panel__items">
+          @for (item of group.items; track item.id) {
+            <li class="notification-panel__item">
+              <div class="notification-panel__text">
+                <a
+                  class="notification-panel__link"
+                  [id]="'notification-' + item.id"
+                  [routerLink]="['/lists', item.listId]"
+                  (click)="closed.emit()"
+                >
+                  {{ item.taskTitle }}
+                </a>
+                <span class="notification-panel__meta">
+                  {{ item.listName }} · {{ dueLabel(item) }}
+                </span>
+              </div>
+              <!-- Кнопок «Mark as read» несколько: aria-describedby
+                   связывает каждую с названием своей задачи. -->
+              <button
+                matButton
+                [attr.aria-describedby]="'notification-' + item.id"
+                (click)="markAsRead(item)"
+              >
+                Mark as read
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  }
+
+  <footer class="notification-panel__settings">
+    <h3 class="notification-panel__group-title">Settings</h3>
+    @for (option of typeOptions; track option.value) {
+      <mat-slide-toggle
+        [checked]="isTypeOn(option.value)"
+        [disabled]="!canChangeSettings()"
+        (change)="toggleType(option.value, $event.checked)"
+      >
+        {{ option.label }}
+      </mat-slide-toggle>
+    }
+    <mat-form-field
+      class="notification-panel__interval"
+      subscriptSizing="dynamic"
+    >
+      <mat-label>Check every</mat-label>
+      <mat-select
+        [value]="settings()?.intervalSec"
+        [disabled]="!canChangeSettings()"
+        (selectionChange)="changeInterval($event.value)"
+      >
+        @for (option of intervalOptions; track option.value) {
+          <mat-option [value]="option.value">{{ option.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </footer>
+</section>

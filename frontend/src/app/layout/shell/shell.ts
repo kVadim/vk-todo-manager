@@ -9,19 +9,26 @@ import {
 import { MatToolbar } from '@angular/material/toolbar';
 import { RouterOutlet } from '@angular/router';
 import { ListsStore } from '../../core/lists.store';
+import { NotificationsSocket } from '../../core/notifications-socket';
+import { NotificationBell } from '../../features/notifications/notification-bell/notification-bell';
+import { NotificationToasts } from '../../features/notifications/notification-toasts';
+import { ConnectionStatus } from '../connection-status/connection-status';
 import { ListsSidebar } from '../lists-sidebar/lists-sidebar';
 import { UserMenu } from '../user-menu/user-menu';
 
-// Оболочка приложения после входа (spec 9.2): шапка, боковая панель со
-// списками и основная область. Дальше наполняется в F4, F5, F6.
+// Оболочка приложения после входа (spec 9.2): шапка с индикатором
+// соединения и уведомлениями, боковая панель со списками и основная
+// область. Узкий экран — F6.
 @Component({
   imports: [
+    ConnectionStatus,
     ListsSidebar,
     MatIcon,
     MatSidenav,
     MatSidenavContainer,
     MatSidenavContent,
     MatToolbar,
+    NotificationBell,
     RouterOutlet,
     UserMenu,
   ],
@@ -32,15 +39,22 @@ import { UserMenu } from '../user-menu/user-menu';
 export class Shell {
   private readonly listsStore = inject(ListsStore);
   private readonly dialog = inject(MatDialog);
+  private readonly socket = inject(NotificationsSocket);
+  private readonly toasts = inject(NotificationToasts);
 
   // Оболочка живёт, пока пользователь вошёл: при создании загружает
-  // списки, при уничтожении (выход, 401 → /login) очищает их и закрывает
-  // открытые диалоги — сами они закрываются только при навигации по
-  // истории браузера, а не при router.navigateByUrl.
+  // списки и подключает уведомления (spec 8.6), при уничтожении (выход,
+  // 401 или 4401 → /login) очищает списки, отключает уведомления и
+  // закрывает открытые диалоги — сами они закрываются только при
+  // навигации по истории браузера, а не при router.navigateByUrl.
   constructor() {
     void this.listsStore.load();
+    this.toasts.start();
+    this.socket.connect();
     inject(DestroyRef).onDestroy(() => {
       this.listsStore.reset();
+      this.socket.disconnect();
+      this.toasts.stop();
       this.dialog.closeAll();
     });
   }

@@ -1,11 +1,15 @@
-<!-- Шапка. Справа — меню пользователя; индикатор соединения и колокольчик
-     появятся перед ним в F5. -->
+<!-- Шапка (spec 9.2). Справа — индикатор соединения, колокольчик
+     уведомлений и меню пользователя. -->
 <header class="shell__header">
   <mat-toolbar class="shell__toolbar">
     <!-- mat-icon сам ставит aria-hidden="true": иконка декоративная -->
     <mat-icon class="shell__logo">checklist</mat-icon>
     <span>To-Do Manager</span>
-    <app-user-menu class="shell__user-menu" />
+    <div class="shell__actions">
+      <app-connection-status />
+      <app-notification-bell />
+      <app-user-menu />
+    </div>
   </mat-toolbar>
 </header>
 
@@ -13,7 +17,6 @@
      выезжающей (mode="over") в F6. -->
 <mat-sidenav-container class="shell__body">
   <mat-sidenav mode="side" opened>
-    <!-- Пункт «All tasks» над списками появится в F4 -->
     <nav>
       <app-lists-sidebar />
     </nav>
